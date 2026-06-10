@@ -6,9 +6,13 @@ import { createClient } from "@/lib/supabase/server";
  * user to onboarding (if they have no profile row yet) or to their intended page.
  */
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = request.nextUrl;
+  const { searchParams } = request.nextUrl;
   const code = searchParams.get("code");
   const redirectParam = searchParams.get("redirect");
+
+  // Behind Vercel's proxy, request.nextUrl.origin can be an internal host. Prefer
+  // the public origin from the forwarded headers so redirects land on the real domain.
+  const origin = publicOrigin(request);
 
   if (!code) {
     return NextResponse.redirect(`${origin}/login?error=missing_code`);
@@ -44,4 +48,17 @@ export async function GET(request: NextRequest) {
   }
 
   return NextResponse.redirect(`${origin}${destination}`);
+}
+
+/**
+ * The user-facing origin. Uses x-forwarded-* (set by Vercel/proxies) when present,
+ * else falls back to the request's own origin.
+ */
+function publicOrigin(request: NextRequest): string {
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  if (host) {
+    const proto = request.headers.get("x-forwarded-proto") ?? "https";
+    return `${proto}://${host}`;
+  }
+  return request.nextUrl.origin;
 }

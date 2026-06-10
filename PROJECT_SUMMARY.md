@@ -47,7 +47,7 @@ picks, join friend groups, and compete on global + group leaderboards. Dark, fun
 | Cron jobs | ⬜ Not started | |
 | Realtime live scores | ⬜ Not started | |
 
-**One-line status:** Auth/onboarding + Groups (invite + admin) + **core prediction loop** + the **real WC 2026 group stage (72 fixtures)** loaded + **manual results/settle** (admin enters scores → predictions scored → leaderboard rebuilt). No live API (2026 is paid-only), so live scores are out and results are entered by hand; knockout rounds are TBD placeholders. Build green (25 routes). Next: `/home` + `/leaderboard` surfaces, then awards.
+**One-line status:** Auth/onboarding + Groups (invite + admin) + **core prediction loop** + the **real WC 2026 group stage (72 fixtures)** + **manual results/settle** + **`/home` dashboard** + **global `/leaderboard`** (live-aggregated, stage filters, your-rank). No live API (2026 is paid-only) — live scores out, results entered by hand; knockout rounds TBD. Build green (27 routes). Next: awards, `/profile`, group leaderboard.
 
 ---
 
@@ -147,10 +147,13 @@ worldcup-predictor/
 │   ├── api/groups/[slug]/members/[userId]/route.ts  # DELETE remove member (admin)
 │   ├── api/groups/[slug]/leave/route.ts     # POST leave group
 │   ├── api/predictions/route.ts             # POST upsert prediction (server lock)
+│   ├── api/leaderboard/route.ts             # GET ranked board + viewer rank
 │   ├── api/admin/matches/[id]/result/route.ts  # POST settle a match (admin only)
 │   ├── g/[code]/page.tsx                     # PUBLIC invite landing (Web Share target)
 │   └── (app)/                               # authenticated shell
 │       ├── layout.tsx                       # auth + onboarding guard, bottom-nav, insets
+│       ├── home/page.tsx                    # dashboard: rank, next match, recent results, awards
+│       ├── leaderboard/page.tsx             # global ranked board + your-rank card
 │       ├── predict/page.tsx                 # match feed + Quick/Score prediction sheet
 │       ├── predict/awards/page.tsx          # awards tab (stub)
 │       ├── admin/results/page.tsx           # admin: enter 90-min results (settle)
@@ -164,6 +167,8 @@ worldcup-predictor/
 │   ├── providers.tsx                        # TanStack Query
 │   ├── ui/        button, input, badge, spinner, bottom-sheet, confirm-dialog, flag-image, empty-state
 │   ├── match/     stage-filter, match-card, match-prediction-sheet, match-feed, predict-tabs
+│   ├── home/      next-match-card
+│   ├── leaderboard/  leaderboard-view
 │   ├── admin/     result-entry-list
 │   ├── groups/    invite-share-card, create-group-form, join-group-button, join-by-code-form,
 │   │              group-card, member-list, group-settings-form, delete-group-button, leave-group-button
@@ -175,6 +180,7 @@ worldcup-predictor/
 │   ├── groups.ts  server-only data layer (admin client + in-code authz)
 │   ├── matches.ts getPredictFeed (matches + own predictions → FeedMatch)
 │   ├── predictions.ts  upsertPrediction (server-side kickoff lock)
+│   ├── leaderboard-read.ts  getLeaderboard (live ranked aggregation + viewer rank)
 │   ├── settle.ts  settleMatch (score predictions + rebuild leaderboard)
 │   ├── wc2026-fixtures.ts  real group-stage fixtures (source of truth)
 │   ├── scoring.ts, leaderboard.ts, api-football.ts, countries.ts, utils.ts
@@ -332,7 +338,7 @@ Phased so each step is independently shippable and buildable. Check items off as
 
 **Phase 4 — Awards, leaderboard, groups, profile**
 - [ ] Awards page + `/api/awards` (lock when all R16 finished).
-- [ ] Global + group leaderboards (`leaderboard_cache`), "my country fans" filter.
+- [x] Global leaderboard (live-aggregated, stage filters, your-rank card, paginated). *(Group leaderboard + "my country fans" filter still TBD.)*
 - [x] Groups: create/join/invite (Web Share API), group detail, **admin controls (settings/rename/visibility, delete, remove member), leave group.**
 - [ ] Profile (own + public), prediction history, stats.
 

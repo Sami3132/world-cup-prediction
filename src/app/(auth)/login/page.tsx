@@ -126,7 +126,7 @@ export default function LoginPage() {
               {...register("email")}
             />
             <Button type="submit" fullWidth loading={isSubmitting}>
-              Send magic link
+              Send Email Verification
             </Button>
           </form>
 
