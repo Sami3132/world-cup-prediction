@@ -84,10 +84,10 @@ function Hero() {
 
   return (
     <section className="pt-10">
-      <Badge variant="gold">
+      {/* <Badge variant="gold">
         <span className="h-1.5 w-1.5 rounded-full bg-gold" />
         Kicks off June 2026
-      </Badge>
+      </Badge> */}
 
       <h1 className="mt-4 font-condensed text-[52px] font-extrabold uppercase leading-[0.92] tracking-tight text-balance">
         Predict the
