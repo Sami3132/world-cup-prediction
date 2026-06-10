@@ -27,6 +27,9 @@ yarn-error.log*
 
 # local env files
 .env*.local
+# .env.example
+# PROJECT_SUMMARY.md
+# worldcup-predictor-spec.md
 
 # vercel
 .vercel

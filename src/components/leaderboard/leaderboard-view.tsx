@@ -1,0 +1,149 @@
+"use client";
+
+import { useState } from "react";
+import { FlagImage } from "@/components/ui/flag-image";
+import { Button } from "@/components/ui/button";
+import type {
+  LeaderboardRow,
+  LeaderboardStage,
+} from "@/lib/leaderboard-read";
+
+const PAGE_SIZE = 50;
+
+const FILTERS: { key: LeaderboardStage; label: string }[] = [
+  { key: "all", label: "All time" },
+  { key: "group", label: "Group stage" },
+  { key: "r32", label: "R32" },
+  { key: "r16", label: "R16" },
+  { key: "qf", label: "QF" },
+  { key: "sf", label: "SF" },
+  { key: "final", label: "Final" },
+];
+
+interface LeaderboardViewProps {
+  initialRows: LeaderboardRow[];
+  initialViewer: LeaderboardRow | null;
+  totalCount: number;
+}
+
+export function LeaderboardView({
+  initialRows,
+  initialViewer,
+  totalCount,
+}: LeaderboardViewProps) {
+  const [stage, setStage] = useState<LeaderboardStage>("all");
+  const [rows, setRows] = useState(initialRows);
+  const [viewer, setViewer] = useState(initialViewer);
+  const [total, setTotal] = useState(totalCount);
+  const [loading, setLoading] = useState(false);
+
+  async function load(nextStage: LeaderboardStage, offset: number) {
+    setLoading(true);
+    try {
+      const res = await fetch(
+        `/api/leaderboard?stage=${nextStage}&limit=${PAGE_SIZE}&offset=${offset}`,
+      );
+      const json = await res.json();
+      setViewer(json.viewer ?? null);
+      setTotal(json.totalCount ?? 0);
+      setRows((prev) =>
+        offset === 0 ? json.rows : [...prev, ...json.rows],
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function changeStage(next: LeaderboardStage) {
+    if (next === stage) return;
+    setStage(next);
+    setRows([]);
+    load(next, 0);
+  }
+
+  return (
+    <>
+      {/* Filter chips */}
+      <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex w-max gap-2">
+          {FILTERS.map((f) => {
+            const active = f.key === stage;
+            return (
+              <button
+                key={f.key}
+                onClick={() => changeStage(f.key)}
+                aria-pressed={active}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-sm transition-colors ${
+                  active
+                    ? "border border-accent bg-accent-dim text-accent"
+                    : "border border-transparent bg-s2 text-t2 hover:bg-s3"
+                }`}
+              >
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Pinned your-rank card */}
+      {viewer && (
+        <div className="mt-4 rounded-2xl border border-accent/40 bg-accent-dim/40 p-4">
+          <div className="flex items-baseline justify-between">
+            <span className="text-sm font-semibold text-text">
+              You · <span className="font-condensed">#{viewer.rank}</span>
+            </span>
+            <span className="font-condensed text-xl font-bold text-accent">
+              {viewer.totalPoints} pts
+            </span>
+          </div>
+          <p className="mt-0.5 text-xs text-t2">
+            {viewer.predictionsMade} predicted · {viewer.exactScores} exact
+          </p>
+        </div>
+      )}
+
+      {/* List */}
+      <ul className="mt-4 divide-y divide-border overflow-hidden rounded-2xl border border-border-s bg-surface">
+        {rows.map((r) => (
+          <li
+            key={r.userId}
+            className={`flex items-center gap-3 px-3 py-2.5 ${
+              r.isViewer ? "bg-accent-dim/40" : ""
+            }`}
+          >
+            <span className="w-8 shrink-0 text-center font-condensed text-lg font-bold tabular-nums text-t2">
+              {r.rank}
+            </span>
+            <FlagImage src="" code={r.favoriteCountry} size={22} />
+            <span className="min-w-0 flex-1 truncate">
+              <span className="block truncate text-sm font-medium text-text">
+                @{r.username}
+                {r.isViewer && <span className="ml-1 text-xs text-accent">you</span>}
+              </span>
+              <span className="block text-xs text-t2">
+                {r.predictionsMade} predicted · {r.exactScores} exact
+              </span>
+            </span>
+            <span className="shrink-0 font-condensed text-lg font-bold tabular-nums text-accent">
+              {r.totalPoints}
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      {rows.length < total && (
+        <div className="mt-4">
+          <Button
+            variant="ghost"
+            fullWidth
+            loading={loading}
+            onClick={() => load(stage, rows.length)}
+          >
+            Load more
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}

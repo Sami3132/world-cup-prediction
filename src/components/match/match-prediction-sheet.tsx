@@ -1,0 +1,341 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { Button } from "@/components/ui/button";
+import { FlagImage } from "@/components/ui/flag-image";
+import { usePredictionPrefs } from "@/stores/prediction-prefs";
+import {
+  STAGE_MULTIPLIERS,
+  getResult,
+  pointTiers,
+} from "@/lib/scoring";
+import {
+  stageLabel,
+  formatKickoffTime,
+  formatKickoffDate,
+} from "@/lib/utils";
+import type { FeedMatch, FeedPrediction } from "@/lib/matches";
+import type { PredictionMode, PredictionResult } from "@/lib/supabase/types";
+
+interface MatchPredictionSheetProps {
+  match: FeedMatch | null;
+  open: boolean;
+  onClose: () => void;
+  onSaved: (matchId: string, prediction: FeedPrediction) => void;
+}
+
+const clampScore = (raw: string): string => {
+  const digits = raw.replace(/\D/g, "").slice(0, 2);
+  if (digits === "") return "";
+  return String(Math.min(20, parseInt(digits, 10)));
+};
+
+export function MatchPredictionSheet({
+  match,
+  open,
+  onClose,
+  onSaved,
+}: MatchPredictionSheetProps) {
+  const { preferredMode, setPreferredMode } = usePredictionPrefs();
+  const [mode, setMode] = useState<PredictionMode>("quick");
+  const [quickPick, setQuickPick] = useState<PredictionResult | null>(null);
+  const [home, setHome] = useState("");
+  const [away, setAway] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const existing = match?.prediction ?? null;
+
+  // Seed the sheet whenever it opens for a (different) match.
+  useEffect(() => {
+    if (!open || !match) return;
+    if (existing) {
+      setMode(existing.mode);
+      setQuickPick(existing.predictedResult);
+      setHome(existing.predictedHome?.toString() ?? "");
+      setAway(existing.predictedAway?.toString() ?? "");
+    } else {
+      setMode(preferredMode);
+      setQuickPick(null);
+      setHome("");
+      setAway("");
+    }
+    setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, match?.id]);
+
+  if (!match) return null;
+
+  const tiers = pointTiers(match.stage);
+  const multiplier = STAGE_MULTIPLIERS[match.stage] ?? 1;
+
+  const scoreValid = home !== "" && away !== "";
+  const canSubmit = mode === "quick" ? quickPick !== null : scoreValid;
+
+  function switchMode(next: PredictionMode) {
+    setMode(next);
+    setPreferredMode(next);
+    setError(null);
+  }
+
+  async function submit() {
+    if (!canSubmit || !match) return;
+    setSubmitting(true);
+    setError(null);
+
+    const payload =
+      mode === "quick"
+        ? { match_id: match.id, mode, predicted_result: quickPick }
+        : {
+            match_id: match.id,
+            mode,
+            predicted_home: parseInt(home, 10),
+            predicted_away: parseInt(away, 10),
+          };
+
+    try {
+      const res = await fetch("/api/predictions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(json.error ?? "Could not save prediction");
+        setSubmitting(false);
+        return;
+      }
+      const saved: FeedPrediction =
+        mode === "quick"
+          ? {
+              mode: "quick",
+              predictedResult: quickPick,
+              predictedHome: null,
+              predictedAway: null,
+              pointsEarned: null,
+              resultCorrect: null,
+              scoreExact: null,
+            }
+          : {
+              mode: "score",
+              predictedResult: null,
+              predictedHome: parseInt(home, 10),
+              predictedAway: parseInt(away, 10),
+              pointsEarned: null,
+              resultCorrect: null,
+              scoreExact: null,
+            };
+      onSaved(match.id, saved);
+      onClose();
+    } catch {
+      setError("Network error — try again");
+      setSubmitting(false);
+    }
+  }
+
+  const impliedResult = scoreValid
+    ? getResult(parseInt(home, 10), parseInt(away, 10))
+    : null;
+  const impliedLabel =
+    impliedResult === "home"
+      ? `${match.homeTeam} win`
+      : impliedResult === "away"
+        ? `${match.awayTeam} win`
+        : impliedResult === "draw"
+          ? "Draw"
+          : null;
+
+  return (
+    <BottomSheet open={open} onClose={onClose} ariaLabel="Make a prediction">
+      <div className="pb-2">
+        {/* Match meta */}
+        <p className="text-xs font-semibold uppercase tracking-widest text-t3">
+          {stageLabel(match.stage, match.groupLabel)}
+        </p>
+        <p className="mt-1 text-sm text-t2">
+          {formatKickoffDate(match.kickoffUtc)} · {formatKickoffTime(match.kickoffUtc)}
+          {match.venue ? ` · ${match.venue}` : ""}
+        </p>
+
+        {/* Teams */}
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <div className="flex flex-1 flex-col items-center gap-2">
+            <FlagImage src={match.homeFlag} code={match.homeCode} name={match.homeTeam} size={44} />
+            <span className="text-center text-xs text-t2">{match.homeTeam}</span>
+          </div>
+          <span className="font-condensed text-lg font-bold text-t3">vs</span>
+          <div className="flex flex-1 flex-col items-center gap-2">
+            <FlagImage src={match.awayFlag} code={match.awayCode} name={match.awayTeam} size={44} />
+            <span className="text-center text-xs text-t2">{match.awayTeam}</span>
+          </div>
+        </div>
+
+        {/* Mode toggle */}
+        <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl bg-s3 p-1">
+          {(["quick", "score"] as const).map((m) => (
+            <button
+              key={m}
+              onClick={() => switchMode(m)}
+              aria-pressed={mode === m}
+              className={`rounded-lg py-2 text-sm font-semibold capitalize transition-colors ${
+                mode === m ? "bg-accent text-bg" : "text-t2 hover:text-text"
+              }`}
+            >
+              {m}
+            </button>
+          ))}
+        </div>
+
+        {/* Mode body */}
+        {mode === "quick" ? (
+          <div className="mt-4">
+            <div className="grid grid-cols-3 gap-2">
+              <OutcomeButton
+                label={match.homeCode}
+                sub="win"
+                selected={quickPick === "home"}
+                onClick={() => setQuickPick("home")}
+              />
+              <OutcomeButton
+                label="Draw"
+                selected={quickPick === "draw"}
+                onClick={() => setQuickPick("draw")}
+              />
+              <OutcomeButton
+                label={match.awayCode}
+                sub="win"
+                selected={quickPick === "away"}
+                onClick={() => setQuickPick("away")}
+              />
+            </div>
+            <PointEstimate
+              line={
+                quickPick
+                  ? `Correct outcome: ${tiers.quick} pts`
+                  : "Tap to pick an outcome"
+              }
+              multiplier={multiplier}
+              show={quickPick !== null}
+            />
+          </div>
+        ) : (
+          <div className="mt-4">
+            <div className="flex items-center justify-center gap-4">
+              <ScoreInput
+                value={home}
+                onChange={(v) => setHome(clampScore(v))}
+                label={match.homeCode}
+              />
+              <span className="font-condensed text-4xl font-extrabold text-t3">–</span>
+              <ScoreInput
+                value={away}
+                onChange={(v) => setAway(clampScore(v))}
+                label={match.awayCode}
+              />
+            </div>
+            <PointEstimate
+              line={
+                impliedLabel
+                  ? `${impliedLabel} · Exact ${tiers.exact} pts, outcome ${tiers.outcome} pts`
+                  : "Enter a scoreline"
+              }
+              multiplier={multiplier}
+              show={scoreValid}
+            />
+          </div>
+        )}
+
+        {error && (
+          <p role="alert" className="mt-3 text-center text-sm text-danger">
+            {error}
+          </p>
+        )}
+
+        <div className="mt-5">
+          <Button fullWidth disabled={!canSubmit} loading={submitting} onClick={submit}>
+            {existing ? "Update prediction" : "Confirm prediction"}
+          </Button>
+          <p className="mt-2 text-center text-xs text-t3">
+            Locks at {formatKickoffTime(match.kickoffUtc)} ·{" "}
+            {formatKickoffDate(match.kickoffUtc)}
+          </p>
+        </div>
+      </div>
+    </BottomSheet>
+  );
+}
+
+function OutcomeButton({
+  label,
+  sub,
+  selected,
+  onClick,
+}: {
+  label: string;
+  sub?: string;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={selected}
+      className={`flex min-h-[56px] flex-col items-center justify-center rounded-xl border transition-colors ${
+        selected
+          ? "border-accent bg-accent-dim text-accent"
+          : "border-border-s bg-surface text-text hover:bg-s2"
+      }`}
+    >
+      <span className="font-condensed text-lg font-bold uppercase">{label}</span>
+      {sub && <span className="text-[10px] uppercase tracking-wide text-t3">{sub}</span>}
+    </button>
+  );
+}
+
+function ScoreInput({
+  value,
+  onChange,
+  label,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  label: string;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-1.5">
+      <input
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="0"
+        aria-label={`${label} score`}
+        className="h-20 w-20 rounded-2xl border border-border-s bg-s3 text-center font-condensed text-5xl font-extrabold tabular-nums text-text placeholder-t3 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40"
+      />
+      <span className="font-condensed text-xs font-bold uppercase tracking-wide text-t2">
+        {label}
+      </span>
+    </div>
+  );
+}
+
+function PointEstimate({
+  line,
+  multiplier,
+  show,
+}: {
+  line: string;
+  multiplier: number;
+  show: boolean;
+}) {
+  return (
+    <div className="mt-4 rounded-xl bg-s2 px-4 py-3 text-center">
+      <p className="text-sm font-semibold text-text">{line}</p>
+      {show && (
+        <p className="mt-0.5 text-xs text-t3">Stage ×{multiplier} applied</p>
+      )}
+    </div>
+  );
+}

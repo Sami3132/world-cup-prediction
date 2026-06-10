@@ -2,26 +2,182 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ─────────────────────────────────────────────────────────────
+   KICKOFF — World Cup Predictor 2026 design tokens
+   Single dark theme · green/gold duotone · bento + glow.
+   Never hardcode hex in components — always use these tokens
+   via the Tailwind utilities mapped in tailwind.config.ts.
+   ───────────────────────────────────────────────────────────── */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Backgrounds — near-black with a faint pitch-green tint */
+  --color-bg:            #0B0F0C;   /* page background */
+  --color-surface:       #131A15;   /* cards, sheets */
+  --color-surface-2:     #1A241D;   /* elevated cards */
+  --color-surface-3:     #233026;   /* inputs, highest elevation */
+
+  /* Borders */
+  --color-border:        rgba(255, 255, 255, 0.07);
+  --color-border-strong: rgba(255, 255, 255, 0.13);
+
+  /* Text */
+  --color-text:          #F2F5F3;   /* primary, slightly warm white */
+  --color-text-2:        #8B968E;   /* secondary labels */
+  --color-text-3:        #56615A;   /* disabled, placeholders */
+
+  /* Accent — neon pitch green (primary actions, live, selected) */
+  --color-accent:        #2DE371;
+  --color-accent-strong: #19C25E;   /* pressed / hover */
+  --color-accent-dim:    rgba(45, 227, 113, 0.12);
+  --color-accent-ring:   rgba(45, 227, 113, 0.45);
+
+  /* Gold — electric gold (points, trophies, awards, #1 rank) */
+  --color-gold:          #FFB020;
+  --color-gold-strong:   #E69505;
+  --color-gold-dim:      rgba(255, 176, 32, 0.12);
+
+  /* Semantic */
+  --color-danger:        #FF4D4D;
+  --color-danger-dim:    rgba(255, 77, 77, 0.12);
+  --color-warning:       #F5A623;
+  --color-warning-dim:   rgba(245, 166, 35, 0.12);
+  --color-live:          #FF4D4D;   /* red pulsing dot for live matches */
+
+  /* Points tiers */
+  --color-pts-high:      #2DE371;   /* exact score */
+  --color-pts-mid:       #FFB020;   /* right outcome, wrong score */
+  --color-pts-zero:      #56615A;   /* no points */
+
+  /* Glow — the signature Kickoff depth cue */
+  --glow-green:  0 0 0 1px var(--color-accent-dim), 0 8px 28px -8px rgba(45, 227, 113, 0.45);
+  --glow-gold:   0 0 0 1px var(--color-gold-dim), 0 8px 28px -8px rgba(255, 176, 32, 0.40);
+  --glow-soft:   0 8px 30px -12px rgba(0, 0, 0, 0.6);
+
+  /* Layout */
+  --max-content: 480px;             /* phone-column even on desktop */
+  --nav-height:  56px;
+  --topbar-height: 52px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  border-color: var(--color-border);
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  scroll-behavior: smooth;
 }
 
 body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-barlow), system-ui, -apple-system, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-text);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  /* Subtle radial pitch-light atmosphere behind everything */
+  background-image:
+    radial-gradient(900px 500px at 50% -10%, rgba(45, 227, 113, 0.06), transparent 70%),
+    radial-gradient(700px 400px at 100% 0%, rgba(255, 176, 32, 0.04), transparent 65%);
+  background-attachment: fixed;
+  min-height: 100dvh;
+}
+
+@layer base {
+  /* Respect reduced motion everywhere */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* Condensed numerics — scores, ranks, countdowns, big stats */
+  .font-score {
+    font-family: var(--font-condensed), sans-serif;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
 }
 
 @layer utilities {
   .text-balance {
     text-wrap: balance;
   }
+
+  /* iOS safe-area helpers */
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+  .min-h-dvh {
+    min-height: 100dvh;
+  }
+
+  /* Live indicator pulse */
+  .animate-live-pulse {
+    animation: live-pulse 1.6s ease-in-out infinite;
+  }
+
+  /* Staggered entrance for feed items / leaderboard rows */
+  .animate-rise {
+    animation: rise 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@keyframes live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 var(--color-live);
+  }
+  50% {
+    opacity: 0.55;
+    box-shadow: 0 0 0 4px rgba(255, 77, 77, 0);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Slim, themed scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-surface-3);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Hide scrollbar on horizontal chip rows */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Selection */
+::selection {
+  background: var(--color-accent-dim);
+  color: var(--color-text);
 }

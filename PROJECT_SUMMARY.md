@@ -1,0 +1,432 @@
+# World Cup Predictor 2026 — Project Summary
+
+> **Read this first.** This is the single source of truth for *where the project is right now*,
+> how it's built, and what's next. The full product/design contract is in
+> [`worldcup-predictor-spec.md`](./worldcup-predictor-spec.md); this file tracks **status, plan,
+> decisions, and process**. Keep it updated as the build progresses.
+>
+> Last updated: **2026-06-10**
+
+---
+
+## 1. What this is
+
+A **mobile-first web app for predicting the FIFA World Cup 2026**. Users predict match results
+(Quick mode: W/D/L) or exact scorelines (Score mode: risk/reward), make five tournament award
+picks, join friend groups, and compete on global + group leaderboards. Dark, fun, football-focused,
+**no emojis**, optimised for one-handed phone use.
+
+**Core rules** (full detail in the spec §1):
+- Anyone can join anytime and predict any match that hasn't kicked off. Predictions **lock at kickoff**.
+- Score predictions are judged on the **90-minute score only** (extra time / penalties never count).
+- Points scale by **stage multipliers** (group ×1 → final ×5). Award picks lock when the last
+  Round-of-16 match finishes.
+
+---
+
+## 2. Current status snapshot
+
+| Area | State | Notes |
+|---|---|---|
+| Project scaffold | ✅ Done | Next.js **16.2.7** (Turbopack; migrated from 14.2.35), TypeScript, Tailwind v3, App Router, `src/`, `@/*` alias, git initialised |
+| Design system (Kickoff) | ✅ Done | Tokens, fonts, Tailwind mappings, glow, atmosphere — see §6 |
+| Showcase landing page | ✅ Done | `src/app/page.tsx` — live countdown, demo match cards, leaderboard peek (demo data, not wired to a DB) |
+| Build health | ✅ Green | `npm run build` + `tsc --noEmit` both pass |
+| Dependencies (full spec set) | ✅ Done | All installed: Supabase, TanStack Query, Zustand, RHF, Zod, Framer Motion, date-fns, + `supabase` CLI |
+| Database (Supabase) | 🟡 Code ready | Migration `supabase/migrations/0001_init.sql`, clients, and hand-authored types written. **No live project yet** — needs user to create one + run migration |
+| Auth + onboarding | ✅ Code done | Google OAuth + email magic link `/login`, `auth/callback` (code→session), `auth/signout`, two-step `/onboarding` (debounced username check + country picker), `middleware.ts` route guards, `(app)` layout enforces onboarding, `lib/auth.ts` helpers. **Needs live Supabase to exercise end-to-end** |
+| UI primitives + app shell | ✅ Done | `components/ui/*` (button, input, badge, spinner, bottom-sheet, flag-image, empty-state) + `components/layout/*` (bottom-nav, top-bar, page-container) + Providers |
+| App pages (home/predict/leaderboard/groups/profile) | 🟡 Mostly built | `/home`, `/predict`, `/leaderboard`, `/groups` fully built; `/profile` still an EmptyState stub |
+| API routes | 🟡 Started | `/api/onboarding`, `/api/username-available`, `/api/groups`(+`[slug]` edit/delete, members, leave, join), `/api/predictions` (upsert + server lock), `/api/leaderboard` (ranked + viewer), `/api/admin/matches/[id]/result` (settle). Awards/users routes TBD |
+| Predict / prediction loop | ✅ Code done | `/predict` feed (8 match-card states), stage filter chips, **prediction bottom sheet** (Quick W/D/L + Score 0–20, live point estimate via `pointTiers`, mode pref in Zustand), `POST /api/predictions` upsert with server-side kickoff lock. Loaded with the **real WC 2026 group stage (72 matches)**. Awards tab is a stub. Realtime live scores still TBD (no live API) |
+| Match data | ✅ Real group stage | 72 real group fixtures (`wc2026-fixtures.ts` → `load-fixtures.ts`); knockout rounds are TBD placeholders. No live API (paid-only for 2026) — results entered manually |
+| Results / settle | ✅ Manual | Admin enters 90-min scores at `/admin/results`; `settleMatch` scores predictions + rebuilds the leaderboard. Admin = `ADMIN_USERNAMES` env. Cron-based auto-settle/live deferred |
+| Groups + invite | ✅ Code done | Create, list (mine + discover), member-gated detail with **invite link card (Copy + Web Share API)**, public landing `/g/[code]`, join-by-code/link. **Admin controls:** settings page (rename / description / visibility), delete group, remove member; non-admins can leave. All mutations verified against live DB. In-group leaderboard + "your rank" still TBD |
+| Scoring / leaderboard libs | ✅ Done | `src/lib/scoring.ts`, `src/lib/leaderboard.ts` ported + typed |
+| API-Football integration | 🟡 Lib ready | `src/lib/api-football.ts` written + typed; not yet wired to crons |
+| Cron jobs | ⬜ Not started | |
+| Realtime live scores | ⬜ Not started | |
+
+**One-line status:** Auth/onboarding + Groups (invite + admin) + **core prediction loop** + the **real WC 2026 group stage (72 fixtures)** loaded + **manual results/settle** (admin enters scores → predictions scored → leaderboard rebuilt). No live API (2026 is paid-only), so live scores are out and results are entered by hand; knockout rounds are TBD placeholders. Build green (25 routes). Next: `/home` + `/leaderboard` surfaces, then awards.
+
+---
+
+## 3. How to run / develop
+
+```bash
+cd worldcup-predictor
+npm install          # if deps changed
+npm run dev          # http://localhost:3000  — view at phone width (DevTools device mode, 375px)
+npm run build        # production build (also runs typecheck + lint)
+npx tsc --noEmit     # typecheck only
+```
+
+No environment variables are required *yet* (the landing page is static). They become required
+once Supabase/API-Football are wired — see §11.
+
+---
+
+## 4. Tech stack
+
+Next.js 16 (App Router, Turbopack, TS strict) · Tailwind v3 + CSS custom properties · Supabase
+(Postgres, Auth, Realtime, Storage) · TanStack Query v5 (server state) · Zustand v4 (UI state) ·
+React Hook Form + Zod · Framer Motion v11 (sheets, point reveal) · date-fns v3 · API-Football v3
+(direct API-Sports or RapidAPI) · Vercel (hosting + cron). Full version table in spec §2.
+
+**Next 16 conventions:** request APIs are async — use `const supabase = await createClient()` for the
+server client, and `await params` / `await searchParams` in dynamic routes & route handlers.
+
+---
+
+## 5. Architecture at a glance
+
+```
+Client (Next.js, mobile-first)
+  ├─ Server Components + Route Handlers (/api/*)   →  Supabase (RLS-protected)
+  ├─ TanStack Query (caching server state)
+  ├─ Zustand (sheet open/closed, mode toggle)
+  └─ Supabase Realtime  →  live match score updates
+
+Background (Vercel Cron)
+  ├─ sync-fixtures  (daily)      pull WC fixtures from API-Football → matches table
+  ├─ sync-live      (every min)  upcoming→live→finished, push live scores
+  └─ settle-matches (every 5m)   score predictions → rebuild leaderboard_cache
+```
+
+**Data flow for a prediction:** user picks in the bottom sheet → `POST /api/predictions`
+(server validates `kickoff_utc > now`) → row saved → after the match, `settle-matches` cron
+computes points via `calculatePredictionPoints()` → `leaderboard_cache` rebuilt → realtime pushes
+updates to clients. Scoring/locking rules live in spec §5; never trust the client for the lock.
+
+---
+
+## 6. Design system — "Kickoff" (quick reference)
+
+Single **dark** theme, **green + gold duotone**, bento layout, glow depth. Chosen with the
+`frontend-design` + `ui-ux-pro-max` skills. **Never hardcode hex** (use the tokens); **no emojis**
+(SVG icons only); **no purple**.
+
+| Token | Value | Use |
+|---|---|---|
+| `bg` | `#0B0F0C` | page background (with faint radial green/gold atmosphere) |
+| `surface` / `s2` / `s3` | `#131A15` / `#1A241D` / `#233026` | cards / elevated / inputs |
+| `accent` | `#2DE371` | primary actions, live, selected (`accent-strong` pressed, `accent-dim` tints) |
+| `gold` | `#FFB020` | points, awards, #1 rank |
+| `text` / `t2` / `t3` | `#F2F5F3` / `#8B968E` / `#56615A` | primary / secondary / disabled |
+| `live` / `danger` | `#FF4D4D` | live dot, errors |
+| `pts-high/mid/zero` | green / gold / grey | scoring tiers |
+
+- **Fonts:** Barlow (body) + Barlow Condensed (`.font-score`: scores, ranks, countdowns — tabular).
+- **Shadows:** `shadow-glow-green`, `shadow-glow-gold`, `shadow-soft`.
+- **Motion:** 150–300ms; `live-pulse` + `rise` keyframes; `prefers-reduced-motion` respected.
+- **Mobile rules:** 480px max content column, 44px+ touch targets, safe-area insets, zoom enabled.
+
+Files: tokens in `src/app/globals.css`, utilities in `tailwind.config.ts`. Full detail in spec §3.
+
+---
+
+## 7. Repository map
+
+**Exists today:**
+```
+worldcup-predictor/
+├── PROJECT_SUMMARY.md / worldcup-predictor-spec.md / .env.example / .env.local
+├── supabase/migrations/0001_init.sql        # schema + RLS + indexes + realtime
+├── src/app/
+│   ├── layout.tsx                           # fonts, viewport, Providers
+│   ├── globals.css                          # Kickoff tokens + base styles
+│   ├── page.tsx                             # landing (uses shared primitives)
+│   ├── (auth)/                              # unauthenticated
+│   │   ├── login/page.tsx                   # Google OAuth + email magic link
+│   │   └── onboarding/page.tsx              # two-step: username + country
+│   ├── auth/{callback,signout}/route.ts     # code→session (honors ?redirect); sign out
+│   ├── api/{onboarding,username-available}/route.ts
+│   ├── api/groups/route.ts                  # POST create group
+│   ├── api/groups/join/route.ts             # POST join by invite code
+│   ├── api/groups/[slug]/route.ts           # PATCH edit / DELETE group (admin)
+│   ├── api/groups/[slug]/members/[userId]/route.ts  # DELETE remove member (admin)
+│   ├── api/groups/[slug]/leave/route.ts     # POST leave group
+│   ├── api/predictions/route.ts             # POST upsert prediction (server lock)
+│   ├── api/admin/matches/[id]/result/route.ts  # POST settle a match (admin only)
+│   ├── g/[code]/page.tsx                     # PUBLIC invite landing (Web Share target)
+│   └── (app)/                               # authenticated shell
+│       ├── layout.tsx                       # auth + onboarding guard, bottom-nav, insets
+│       ├── predict/page.tsx                 # match feed + Quick/Score prediction sheet
+│       ├── predict/awards/page.tsx          # awards tab (stub)
+│       ├── admin/results/page.tsx           # admin: enter 90-min results (settle)
+│       ├── groups/page.tsx                  # list: my groups + discover + join-by-code
+│       ├── groups/new/page.tsx              # create form
+│       ├── groups/[slug]/page.tsx           # member-gated detail + invite card + roster
+│       ├── groups/[slug]/settings/page.tsx  # admin: edit settings + delete (danger zone)
+│       └── {home,leaderboard,profile}/page.tsx   # navigable stubs
+├── src/middleware.ts                        # session refresh + route guards
+├── src/components/
+│   ├── providers.tsx                        # TanStack Query
+│   ├── ui/        button, input, badge, spinner, bottom-sheet, confirm-dialog, flag-image, empty-state
+│   ├── match/     stage-filter, match-card, match-prediction-sheet, match-feed, predict-tabs
+│   ├── admin/     result-entry-list
+│   ├── groups/    invite-share-card, create-group-form, join-group-button, join-by-code-form,
+│   │              group-card, member-list, group-settings-form, delete-group-button, leave-group-button
+│   └── layout/    bottom-nav, top-bar, page-container
+├── src/stores/    prediction-prefs.ts       # Zustand: preferred prediction mode (per session)
+├── src/lib/
+│   ├── supabase/  client, server, admin, types
+│   ├── auth.ts    getAuthUser / getCurrentUser / isAdmin
+│   ├── groups.ts  server-only data layer (admin client + in-code authz)
+│   ├── matches.ts getPredictFeed (matches + own predictions → FeedMatch)
+│   ├── predictions.ts  upsertPrediction (server-side kickoff lock)
+│   ├── settle.ts  settleMatch (score predictions + rebuild leaderboard)
+│   ├── wc2026-fixtures.ts  real group-stage fixtures (source of truth)
+│   ├── scoring.ts, leaderboard.ts, api-football.ts, countries.ts, utils.ts
+├── scripts/load-fixtures.ts                 # load real group fixtures (Node 24, type-stripping)
+├── scripts/seed-matches.mjs                 # knockout TBD placeholders
+├── src/types/index.ts
+└── tailwind.config.ts
+```
+
+**Planned** (target structure in spec §8): `(auth)/login` + onboarding, `src/app/api/…` route
+handlers, the remaining `components/{match,leaderboard,groups,awards,profile,onboarding}`,
+`src/hooks`, `src/stores`, `vercel.json`.
+
+---
+
+## 8. Build log (newest first)
+
+- **2026-06-10** — **Home dashboard + global leaderboard.** `src/lib/leaderboard-read.ts`
+  (`getLeaderboard` — live per-user aggregation from all predictions joined to matches-by-stage via the
+  admin client; every user appears with 0 by default, ranked points-desc then username; stage filters
+  all/group/r32/r16/qf/sf/final). `GET /api/leaderboard` (paginated + viewer rank). `/leaderboard` page
+  + `LeaderboardView` (filter chips, pinned your-rank card, ranked rows, Load more). `/home` dashboard:
+  rank + points header, `NextMatchCard` (client, countdown + opens the prediction sheet), recent settled
+  results with result-type labels, awards nudge — all derived from `getPredictFeed` + `getLeaderboard`.
+  Verified the aggregation against the live DB (two users, 20 vs 5 pts → correct order) then reset.
+  `tsc` + `build` green. *(Leaderboard reads compute live, so the board is correct before any
+  `leaderboard_cache` exists; the cache is still rebuilt on settle but is no longer the read source.)*
+- **2026-06-10** — **Real WC 2026 group-stage fixtures + manual results/settle.** The free
+  API tiers don't cover WC 2026, so the publicly-known group schedule is now hand-stored as the source
+  of truth in `src/lib/wc2026-fixtures.ts` (12 groups × 6 = **72 matches**: teams w/ FIFA codes, venue,
+  city, kickoff in **UTC** — converted from the venue-local times + offsets on the official per-group
+  pages, fetched from Wikipedia). `scripts/load-fixtures.ts` (run with Node 24 type-stripping) upserts
+  them on `api_id` and removes the old dev fakes. Knockout rounds are now **TBD placeholders** (R32/R16/
+  Final) via the trimmed `scripts/seed-matches.mjs`. **Manual score entry / settle** (no live API):
+  `src/lib/settle.ts` (`settleMatch` — records the 90-min score, marks finished/settled, scores every
+  prediction via `calculatePredictionPoints`, rebuilds `leaderboard_cache`; idempotent), admin-gated
+  `POST /api/admin/matches/[id]/result` + `/admin/results` UI (per-match score inputs). Admin gating via
+  `isAdmin()` against the `ADMIN_USERNAMES` env. Verified the full settle flow against the live DB
+  (predict → settle 2-1 → 5.0 pts/result_correct → reset). 75 matches loaded; `tsc` + `build` green.
+- **2026-06-10** — **Built the core prediction loop (`/predict`).** `src/lib/matches.ts`
+  (`getPredictFeed` — matches + own predictions via the RLS server client, mapped to a serializable
+  `FeedMatch`), `src/lib/predictions.ts` (`upsertPrediction` — re-reads the match and rejects if not
+  upcoming / past kickoff → 409 `prediction_window_closed`; normalizes fields to the quick/score CHECK),
+  `POST /api/predictions` (upsert on `user_id,match_id`). UI under `components/match/`: `stage-filter`
+  (chips), `match-card` (all 8 spec states), `match-prediction-sheet` (Quick W/D/L + Score 0–20, live
+  estimate from `pointTiers`, `–` scoreboard inputs, mode pref in Zustand `stores/prediction-prefs`),
+  `match-feed` (groups by local date, filters, optimistic update), `predict-tabs`. Rewrote `/predict`;
+  added a minimal `/predict/awards` stub so the tab doesn't 404. Added `scripts/seed-matches.mjs` and
+  seeded 10 varied-state dev fixtures (upcoming across stages, one live, one finished+settled). Added
+  `stageLabel`/`scoreLine` to `utils.ts`. Verified the upsert + quick→score edit + unique constraint
+  against the live DB. `tsc` + `build` green (23 routes). *(Note: one build hit a transient `next/font`
+  Google-Fonts fetch error — unrelated to app code; a retry was green.)*
+- **2026-06-09** — **Group admin controls.** Added `PATCH/DELETE /api/groups/[slug]`,
+  `DELETE /api/groups/[slug]/members/[userId]`, `POST /api/groups/[slug]/leave`, and lib mutations
+  `updateGroup` / `deleteGroup` / `removeMember` / `leaveGroup` (admin client + in-code authz: admin-only,
+  can't remove/transfer the admin, admin must delete rather than leave). New admin-gated
+  `/groups/[slug]/settings` page (rename / description / visibility + danger-zone delete). Detail page now
+  uses an interactive `MemberList` (admins get a per-member remove control) with a settings gear; non-admins
+  get a Leave button. Added a reusable `ui/confirm-dialog` (BottomSheet) for destructive actions. Typed the
+  groups UPDATE via `Tables["groups"]["Update"]` (a `Record<string,unknown>` tripped postgrest's strict
+  update typing). Verified PATCH-rename, member-removal, and cleanup against the live DB. `tsc` + `build`
+  green (22 routes).
+- **2026-06-09** — **Built the Groups invite feature (Phase 4 slice).** New: `src/lib/groups.ts`
+  (server-only data layer), `POST /api/groups` + `POST /api/groups/join`, components
+  `groups/{invite-share-card,create-group-form,join-group-button,join-by-code-form,group-card}`,
+  pages `/groups` (list), `/groups/new`, `/groups/[slug]` (member-gated detail), and the **public
+  invite landing `/g/[code]`**. Invite link uses the Web Share API with clipboard fallback; the
+  shareable URL is `${NEXT_PUBLIC_APP_URL}/g/[invite_code]`. Carried a `?redirect=` target through
+  `/login` → `auth/callback` → `/onboarding` so invited signed-out users land back in the group.
+  **Key decision:** group reads go through the **service-role admin client with in-code authz**, not
+  the RLS server client, because the `group_members` SELECT policy self-references `group_members`
+  (Postgres infinite-recursion). Avoided embedded FK joins (hand-authored types carry no relationship
+  metadata) — members are fetched + merged in code. Verified the create→add-member→lookup-by-code→
+  cascade-delete flow against the live DB via REST (clean, no residue). `tsc` + `build` green (18 routes).
+  Deviation from spec §10.9: the invite landing lives at `/g/[code]` (matches the shared link, stays
+  outside the `(app)` auth gate) rather than `/groups/[slug]/invite?code=`.
+- **2026-06-09** — **Fixed the Supabase typed-client `never` bug; build green again.** Every typed
+  query (e.g. `.insert()` in `/api/onboarding`) was resolving to type `never`. Root cause:
+  `@supabase/ssr@0.5.2` imports its generic types from `@supabase/supabase-js/dist/module/lib/types`,
+  a path that **no longer exists** in the flat bundled `dist/` of `@supabase/supabase-js@2.107` — so
+  `GenericSchema` collapsed and the client's schema/relation types degraded to `never`. Diagnosed via
+  a type probe (query builder resolved to `PostgrestQueryBuilder<…, never, never, …>`). **Fix: upgraded
+  `@supabase/ssr` 0.5.2 → ^0.10.3** (peer dep `supabase-js ^2.105.3`, imports from the package root).
+  `tsc --noEmit` + `npm run build` both green (13 routes). Noted Next 16's `middleware`→`proxy`
+  file-convention deprecation warning (rename only; not yet actioned).
+- **2026-06-08** — **Phase 2 (auth + onboarding) built (code layer).** `/login` (Google OAuth +
+  email magic link via `signInWithOtp`, branded, "check your inbox" state); `auth/callback`
+  (`exchangeCodeForSession` → onboarding if no profile, else intended page); `auth/signout`;
+  two-step `/onboarding` (username with 400ms debounced availability check → country picker over
+  `WC_2026_COUNTRIES`); `middleware.ts` (session refresh + guards: app routes→`/login`,
+  `/login`→`/home` when authed); `(app)/layout.tsx` now enforces auth + onboarding via redirect;
+  `lib/auth.ts` (`getAuthUser`/`getCurrentUser`); API routes `/api/onboarding` (idempotent,
+  23505-aware) + `/api/username-available`. (This left the `never` typecheck error fixed on 06-09.)
+- **2026-06-08** — **API-Football connected (direct API-Sports, Free plan).** Verified key via
+  `/status` (Free, 100/day). Confirmed league id 1 = World Cup. Discovered the **Free plan blocks
+  season 2026** (allows 2022–2024) → made `WC_SEASON` env-configurable (`.env.local` = 2022 for dev).
+  WC 2022 returns all 64 fixtures. Logged two mapping fixes for later: null team `code`, and the
+  `"Group Stage - N"` round format.
+- **2026-06-08** — **Migrated Next.js 14.2.35 → 16.2.7** (user chose to stay current after an
+  upgrade bumped it). Fix needed was small: `cookies()` is async in Next 15+, so the supabase server
+  client is now `async` (`await createClient()`). React 18 still satisfies Next 16's peer range; no
+  other breakage (we have no dynamic-route `params` yet). Build green on Turbopack. Also **switched
+  the API-Football client to support the direct API-Sports route** (`APISPORTS_KEY` → base
+  `v3.football.api-sports.io`, header `x-apisports-key`), preferred over RapidAPI, after the RapidAPI
+  listing proved unreachable. Same `/v3` schema, so the mapper is unchanged.
+- **2026-06-07** — **Phase 3 (UI primitives + app shell) done.** Built `components/ui`: `button`
+  (variants/sizes/loading), `input` (label/hint/error/slot), `badge` + `LiveDot`, `spinner`,
+  `bottom-sheet` (Framer Motion drag-to-dismiss, reduced-motion + scroll-lock + Esc), `flag-image`
+  (plain `<img>` + code fallback), `empty-state`. Built `components/layout`: `bottom-nav` (5 tabs,
+  active via `usePathname`, solid/outline icon swap), `top-bar`, `page-container`. Added `Providers`
+  (TanStack Query) to the root layout. Stood up `(app)/layout.tsx` + 5 navigable stub pages.
+  Refactored the landing to use the shared primitives and navigate into the shell. `.env.local`
+  created from provided keys (Supabase project `vwouvnexxusrttnltxkj`). Build green: 6 static routes.
+- **2026-06-07** — **Phase 1 (backend backbone), code layer done.** Installed all remaining deps.
+  Wrote the schema migration with added `WITH CHECK` policies + `current_app_user_id()`. Added
+  Supabase clients, `types.ts`, and ported `scoring`/`leaderboard`/`api-football`/`countries` libs.
+- **2026-06-07** — Documentation pass: updated spec §3 to the implemented Kickoff tokens + added a
+  status banner; created this `PROJECT_SUMMARY.md`.
+- **2026-06-07** — Built the **Kickoff design foundation**: `globals.css` tokens, `tailwind.config.ts`
+  mappings, Barlow fonts + mobile viewport in `layout.tsx`, `cn()` util, and a showcase landing page.
+  Verified with `tsc --noEmit` and `npm run build` (both green). Chose Kickoff direction (dark
+  green/gold duotone, single theme) over "Stadium" and "Pitch Night" via the design skills.
+- **2026-06-07** — Installed design skills: `frontend-design` (personal skill) and `ui-ux-pro-max`
+  (plugin via marketplace). Scaffolded the Next.js 14 app (`create-next-app@14`); added `clsx` +
+  `tailwind-merge`.
+
+---
+
+## 9. Roadmap / plan
+
+Phased so each step is independently shippable and buildable. Check items off as completed.
+
+**Phase 0 — Foundation** ✅ *done*
+- [x] Scaffold, design tokens, fonts, landing page, build green.
+
+**Phase 1 — Backend backbone**
+- [x] Install remaining deps (Supabase, TanStack Query, Zustand, RHF, Zod, Framer Motion, date-fns, supabase CLI).
+- [x] Write the schema migration (`supabase/migrations/0001_init.sql`) with RLS + WITH CHECK + indexes + realtime.
+- [x] Add browser/server/admin Supabase clients + hand-authored `types.ts`.
+- [x] Port `scoring.ts`, `leaderboard.ts`, `api-football.ts`, `countries.ts`; extend `utils.ts`; add `.env.example`.
+- [ ] **(needs user)** Create a Supabase project; run the migration; regenerate `types.ts` via `supabase gen types`.
+- [ ] **(needs user)** Create `.env.local` from `.env.example` with real Supabase + RapidAPI keys.
+
+**Phase 2 — Auth + onboarding** ✅ *code done (needs live Supabase to exercise)*
+- [x] Supabase Auth (Google OAuth + email magic link), `/login`, `auth/callback`, `auth/signout`, `middleware.ts`.
+- [x] Two-step onboarding (debounced username availability check, country picker), `POST /api/onboarding` creates the `users` row; `(app)` layout enforces it.
+
+**Phase 3 — Core prediction loop**
+- [x] Shared UI primitives: button, input, badge, spinner, bottom-sheet, flag-image, empty-state.
+- [x] App shell: `(app)/layout.tsx`, bottom-nav, top-bar, page-container, Providers, 5 navigable stub pages.
+- [x] `/predict` feed (match cards, all 8 states), stage filter chips, prediction bottom sheet
+      (Quick + Score modes, live point estimate), `POST /api/predictions` with server-side lock.
+      *(PUT folded into POST upsert; realtime live-score updates deferred to Phase 5.)*
+- [x] `/home` dashboard (rank, next match, recent results, awards nudge).
+
+**Phase 4 — Awards, leaderboard, groups, profile**
+- [ ] Awards page + `/api/awards` (lock when all R16 finished).
+- [ ] Global + group leaderboards (`leaderboard_cache`), "my country fans" filter.
+- [x] Groups: create/join/invite (Web Share API), group detail, **admin controls (settings/rename/visibility, delete, remove member), leave group.**
+- [ ] Profile (own + public), prediction history, stats.
+
+**Phase 5 — Live + automation**
+- [ ] `vercel.json` crons: sync-fixtures, sync-live, settle-matches (CRON_SECRET auth).
+- [ ] Supabase Realtime hook wired into the authenticated layout.
+
+**Phase 6 — Polish & ship**
+- [ ] Empty/loading/error states, reduced-motion + a11y pass, 375px + landscape testing.
+- [ ] Run `/code-review` and `/security-review`; deploy to Vercel.
+
+---
+
+## 10. Key decisions & rationale (decision log)
+
+| Decision | Rationale |
+|---|---|
+| **Kickoff theme** (dark green/gold duotone, single theme) over Stadium (light) / Pitch Night (minimal) | User wanted "clean, fun, modern, mobile-first". Keeps the spec's dark base (flags pop) + adds the engine's recommended vibrant energy. Single theme = faster, sharper, no double contrast testing. |
+| **Kept Barlow / Barlow Condensed** | Both the spec and the `ui-ux-pro-max` engine independently picked it as the canonical sports/competition pairing; it's characterful (passes the anti-slop test). |
+| **Dropped purple** despite engine offering it | `frontend-design` flags purple gradients as the #1 AI-slop cliché. |
+| **Moved to Next.js 16.2.7** (from 14.2.35) | Scaffolded on 14 (spec target), but an upgrade bumped it to 16; user chose 2026-06-08 to stay current. Migration cost was tiny (async `cookies()`). Convention: `await` request APIs. |
+| **API-Football via direct API-Sports** (not RapidAPI) | RapidAPI listing was unreachable; direct route is free (100/day, no card) with the identical `/v3` schema. Client supports both, prefers `APISPORTS_KEY`. |
+| **Upgraded `@supabase/ssr` 0.5.2 → ^0.10.3** | 0.5.2 imported types from `supabase-js/dist/module/lib/types`, a path dropped in supabase-js 2.x's bundled `dist/`, which silently collapsed the typed client to `never`. 0.10.x imports from the package root and peer-matches `supabase-js ^2.105.3`. Pin ssr ≥0.10 whenever supabase-js is on the bundled `dist/` layout. |
+| **Group reads via service-role admin client (`lib/groups.ts`), authz in code** | The `group_members` SELECT RLS policy self-references `group_members` → Postgres infinite-recursion. Until a SECURITY DEFINER `is_group_member()` replaces it, the admin client (RLS-bypassing, server-only) is the recursion-free path; every helper filters by the acting user's id. Joins also need it (a non-member can't SELECT a private group under RLS). |
+| **Invite landing at `/g/[code]`, not `/groups/[slug]/invite`** | It must be public, but anything under `(app)/` inherits the auth-gate layout, and splitting `groups/[slug]` across two route groups conflicts. `/g/[code]` is outside the gated prefixes, matches the shared link exactly, and needs no middleware change. |
+| **`globals.css` in `src/app/`** (not `src/styles/`) | App-Router scaffold default; spec §3 text updated to match. |
+| **Canonical spec lives in-repo** | Was duplicated in parent `Coding/`; in-repo copy travels with git. Parent copy is now stale → delete it. |
+
+---
+
+## 11. Environment & external setup needed (for Phase 1+)
+
+`.env.local` (see spec §13 for the template):
+- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
+- `APISPORTS_KEY` (API-Football, direct route — **preferred**) **or** `RAPIDAPI_KEY` (RapidAPI route)
+- `CRON_SECRET` (random 32-char), `NEXT_PUBLIC_APP_URL`
+
+External accounts required: a **Supabase** project and a **RapidAPI / API-Football** subscription.
+The service-role key is used **only** in cron routes (`src/lib/supabase/admin.ts`), never client-side.
+
+---
+
+## 12. Known gaps, risks & open questions
+
+- **48-team list incomplete** — `WC_2026_COUNTRIES` in the spec has 34/48; the rest come from
+  API-Football once fixtures are confirmed (`sync-fixtures` cron is the source of truth).
+- **API-Sports Free plan only covers seasons 2022–2024** — season **2026 needs a paid plan** (~$19/mo
+  Pro). Dev runs on `WC_SEASON=2022` (WC Qatar, 64 fixtures, full schema verified); flip the env to
+  `2026` in production after upgrading. League id 1 = "World Cup" confirmed.
+- **Team `code` is null** for national teams in the API response (verified on WC 2022). The mapper's
+  name-slice fallback is wrong for multi-word names ("United States" → "UNI"). **TODO:** add a proper
+  name→FIFA-code map before wiring the fixtures sync.
+- **Group round format is `"Group Stage - N"`** (matchday), not `"Group Stage - Group A"` — the spec's
+  `group_label` extraction in `mapFixtureToMatch` needs reworking to derive the actual group letter.
+- **`predictions` RLS hardened** — migration adds `WITH CHECK` on insert/update (gap from spec closed).
+- **Settle + leaderboard rebuild is O(users × matches)** — fine for MVP, revisit for scale.
+- **Award player names** are free text; correct values entered manually at settle time (spec §14).
+- **`settings.json` contains a plaintext API key** (freemodel proxy) — fine locally, don't commit/share.
+- **Next 16 deprecates the `middleware` file convention** in favour of `proxy` (build warns). It still
+  works; rename `src/middleware.ts` → `src/proxy.ts` (and the exported fn) before the convention is removed.
+- **Auth/onboarding is unexercised in the browser** — all flows compile and build; the DB layer is live,
+  but OAuth (Google provider currently disabled), magic link, and the `users` insert haven't been clicked
+  through end-to-end. (Google sign-in returns "provider not enabled" until it's configured in Supabase.)
+- **`group_members` SELECT RLS policy is self-referential** → Postgres infinite-recursion if used directly.
+  Worked around by reading groups via the admin client (`lib/groups.ts`) with in-code authz. **Proper fix:**
+  add a `SECURITY DEFINER` `public.is_group_member(group_id)` and rewrite the policy to call it, then the
+  RLS server client can be used for group reads. Do this before any client-side group_members queries.
+- **Groups feature gaps:** the in-group leaderboard (needs `leaderboard_cache` populated — no settled
+  matches yet) and "your rank in group" on cards are still TBD. Admin controls (settings/rename/visibility,
+  delete, remove member) and leave-group are **done**. No RLS DELETE/UPDATE-for-members policies exist for
+  these — they're enforced via the admin client + in-code authz in `lib/groups.ts` (admin-only; the admin
+  can't be removed and must delete rather than leave). Invite landing for a brand-new user routes through
+  onboarding then into the group; existing-user join is direct.
+- **`VisibilityOption` is duplicated** in `create-group-form` and `group-settings-form` — extract to a
+  shared component if a third use appears (left inline for now; the forms may diverge).
+- **Match data is the real WC 2026 group stage, stored locally** (not API-synced — the 2026 season is
+  paid-only on every provider). Source of truth: `src/lib/wc2026-fixtures.ts` (72 matches, compiled from
+  Wikipedia per-group pages, kickoffs converted to UTC). Re-load anytime with `node scripts/load-fixtures.ts`.
+  **Knockout rounds are TBD placeholders** (R32/R16/Final, real round dates, teams = "TBD") via
+  `scripts/seed-matches.mjs` — to be filled once the bracket is known.
+- **No live scores.** There's no live API, so match results are entered **manually** by an admin at
+  `/admin/results`, which settles predictions + rebuilds the leaderboard. Live/in-play minute updates and
+  auto-settle crons (Phase 5) are out until a paid API is added; the card "live" state still renders if a
+  match is ever marked live. Admins are listed in `ADMIN_USERNAMES` (env) — set it in `.env.local`.
+- **Predict card states 5/6 (points) light up after an admin settles a match;** state 8 ("calculating")
+  is effectively skipped since settle is synchronous. The Awards tab is a stub (Phase 4).
+
+---
+
+## 13. Reference
+
+- **Spec:** `worldcup-predictor-spec.md` (product, schema, scoring, API, pages, all detail).
+- **Design skills:** `frontend-design` (personal), `ui-ux-pro-max` (plugin). The engine generator:
+  `python scripts/search.py "<keywords>" --design-system` from the plugin's
+  `src/ui-ux-pro-max/` dir.
+- **Agent memory:** design direction + skills usage are saved under the session memory dir so they
+  persist across sessions.
