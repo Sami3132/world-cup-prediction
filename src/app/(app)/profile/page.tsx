@@ -1,8 +1,9 @@
+import Link from "next/link";
 import { TopBar } from "@/components/layout/top-bar";
 import { PageContainer } from "@/components/layout/page-container";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, isAdmin } from "@/lib/auth";
 import { getCountryName } from "@/lib/countries";
-import { ArrowRightStartOnRectangleIcon } from "@heroicons/react/24/outline";
+import { ArrowRightStartOnRectangleIcon, CogIcon } from "@heroicons/react/24/outline";
 
 export default async function ProfilePage() {
   const user = await getCurrentUser();
@@ -50,6 +51,16 @@ export default async function ProfilePage() {
             </div>
           ))}
         </div>
+
+        {/* Admin button */}
+        {isAdmin(user) && (
+          <Link href="/admin/results" className="block">
+            <button className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-gold-dim bg-gold-dim py-3.5 font-medium text-gold transition-colors hover:bg-gold-dim/80 active:scale-98">
+              <CogIcon className="h-5 w-5" />
+              Enter Results
+            </button>
+          </Link>
+        )}
 
         {/* Sign out */}
         <form action="/auth/signout" method="post" className="mt-8">
