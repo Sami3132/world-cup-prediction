@@ -21,8 +21,8 @@ export const AWARD_POINTS = {
 } as const;
 
 /** Base points before the stage multiplier. */
-const QUICK_CORRECT = 5;
-const SCORE_EXACT = 3;
+const QUICK_CORRECT = 3;
+const SCORE_EXACT = 5;
 const SCORE_OUTCOME = 2;
 
 export function getResult(home: number, away: number): PredictionResult {

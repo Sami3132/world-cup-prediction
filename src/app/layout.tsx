@@ -21,6 +21,16 @@ export const metadata: Metadata = {
   title: "WC Predictor — Predict the World Cup 2026",
   description:
     "Predict every match, make your award picks, and climb the leaderboard with friends. World Cup 2026.",
+  manifest: "/site.webmanifest",
+  icons: {
+    icon: [
+      { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
+      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+    ],
+    apple: [
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
   applicationName: "WC Predictor",
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_APP_URL ?? "https://scoreline-world-cup.vercel.app",

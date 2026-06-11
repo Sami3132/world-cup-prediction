@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CheckCircleIcon } from "@heroicons/react/24/solid";
+import Image from "next/image";
 
 const schema = z.object({
   email: z.string().email("Enter a valid email address"),
@@ -60,11 +61,15 @@ export default function LoginPage() {
     <div className="mx-auto flex min-h-dvh max-w-content flex-col justify-center px-5 pb-10 pt-safe">
       {/* Brand */}
       <div className="mb-10 text-center">
-        <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-accent-dim shadow-glow-green">
-          <svg viewBox="0 0 24 24" className="h-8 w-8 text-accent" aria-hidden>
-            <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" />
-            <path d="M12 7l2.5 1.8-1 3h-3l-1-3L12 7z" fill="currentColor" />
-          </svg>
+        <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl">
+          <Image
+            src="/FIFA-2026-World-Cup-White-Logo.png"
+            alt="World Cup logo"
+            width={512}
+            height={512}
+            className="h-full w-full object-contain"
+            priority
+          />
         </div>
         <h1 className="font-condensed text-4xl font-extrabold uppercase tracking-tight">
           Welcome
