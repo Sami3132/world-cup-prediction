@@ -22,6 +22,23 @@ export const metadata: Metadata = {
   description:
     "Predict every match, make your award picks, and climb the leaderboard with friends. World Cup 2026.",
   applicationName: "WC Predictor",
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_APP_URL ?? "https://scoreline-world-cup.vercel.app",
+  ),
+  openGraph: {
+    title: "WC Predictor — Predict the World Cup 2026",
+    description:
+      "Predict every match, make your award picks, and climb the leaderboard with friends. World Cup 2026.",
+    type: "website",
+    images: ["/FIFA_World_Cup_2026_open_graph.png.webp"],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "WC Predictor — Predict the World Cup 2026",
+    description:
+      "Predict every match, make your award picks, and climb the leaderboard with friends. World Cup 2026.",
+    images: ["/FIFA_World_Cup_2026_open_graph.png.webp"],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",

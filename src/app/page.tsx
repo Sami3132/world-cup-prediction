@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -7,7 +8,7 @@ import { Badge, LiveDot } from "@/components/ui/badge";
 import { FlagImage } from "@/components/ui/flag-image";
 
 /* World Cup 2026 opening match (approx). Drives the live countdown. */
-const KICKOFF = new Date("2026-06-11T16:00:00Z");
+const KICKOFF = new Date("2026-06-11T19:00:00Z");
 
 type Remaining = { days: number; hours: number; mins: number; secs: number };
 
@@ -28,8 +29,8 @@ export default function Home() {
       <Header />
       <main className="mx-auto w-full max-w-content px-4 pb-24">
         <Hero />
-        <DemoMatchCard />
         <HowItWorks />
+        <DemoMatchCard />
         <LeaderboardPeek />
         <FinalCta />
       </main>
@@ -62,11 +63,15 @@ function Header() {
 
 function LogoMark() {
   return (
-    <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent-dim shadow-glow-green">
-      <svg viewBox="0 0 24 24" className="h-5 w-5 text-accent" aria-hidden="true">
-        <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" />
-        <path d="M12 7l2.5 1.8-1 3h-3l-1-3L12 7z" fill="currentColor" />
-      </svg>
+    <span className="grid h-8 w-8 place-items-center overflow-hidden rounded-lg bg-accent-dim shadow-glow-green">
+      <Image
+        src="/FIFA-2026-World-Cup-White-Logo.png"
+        alt="World Cup logo"
+        width={32}
+        height={32}
+        className="h-full w-full object-contain"
+        priority
+      />
     </span>
   );
 }
@@ -217,9 +222,9 @@ function Team({
 /* ─────────────────── How it works ─────────────────── */
 function HowItWorks() {
   const steps = [
-    ["01", "Predict", "Call the result or the exact scoreline before kickoff."],
-    ["02", "Score", "Earn points — stage multipliers stack toward the Final."],
-    ["03", "Compete", "Top the global board, or just your group chat."],
+    ["01", "Predict", "Call the result or the exact scoreline before kickoff"],
+    ["02", "Score", "Earn points — stage multipliers stack toward the Final"],
+    ["03", "Compete", "Top the global board, or just your group chat"],
   ] as const;
 
   return (
@@ -300,7 +305,7 @@ function FinalCta() {
         Your bracket is calling
       </h2>
       <p className="mx-auto mt-2 max-w-[32ch] text-sm text-t2">
-        Join free and predict the opening match today.
+        Join free and predict the opening match today
       </p>
       <div className="mt-5">
         <Button fullWidth onClick={() => router.push("/home")}>

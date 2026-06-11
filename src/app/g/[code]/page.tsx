@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { UsersIcon } from "@heroicons/react/24/outline";
 import { JoinGroupButton } from "@/components/groups/join-group-button";
 import { getCurrentUser } from "@/lib/auth";
@@ -8,6 +9,43 @@ import { getGroupByInviteCode } from "@/lib/groups";
  * Public invite landing. Reached via the shareable link `…/g/[code]`.
  * No auth required to view; joining sends signed-out visitors through /login first.
  */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ code: string }>;
+}): Promise<Metadata> {
+  const { code } = await params;
+  const group = await getGroupByInviteCode(code);
+
+  if (!group) {
+    return {
+      title: "Invite not found | WC Predictor",
+      description: "This WC Predictor invite link is invalid or has expired.",
+    };
+  }
+
+  const summary = group.description
+    ? `${group.description} Join ${group.name} on WC Predictor and compete on every World Cup match.`
+    : `Join ${group.name} on WC Predictor and compete on every World Cup match.`;
+
+  return {
+    title: `Join ${group.name} | WC Predictor`,
+    description: summary,
+    openGraph: {
+      title: `Join ${group.name} on WC Predictor`,
+      description: summary,
+      type: "website",
+      images: ["/FIFA_World_Cup_2026_open_graph.png.webp"],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `Join ${group.name} on WC Predictor`,
+      description: summary,
+      images: ["/FIFA_World_Cup_2026_open_graph.png.webp"],
+    },
+  };
+}
+
 export default async function InviteLandingPage({
   params,
 }: {

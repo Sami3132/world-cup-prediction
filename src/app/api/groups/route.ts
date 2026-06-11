@@ -7,6 +7,7 @@ const bodySchema = z.object({
   name: z.string().trim().min(2).max(40),
   description: z.string().trim().max(200).optional().or(z.literal("")),
   is_public: z.boolean().default(false),
+  invite_code: z.string().trim().max(32).optional().or(z.literal("")),
 });
 
 /** POST /api/groups — create a group; the creator becomes admin + first member. */
@@ -20,16 +21,20 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid input" }, { status: 400 });
   }
-  const { name, description, is_public } = parsed.data;
+  const { name, description, is_public, invite_code } = parsed.data;
 
   const result = await createGroup(user.id, {
     name,
     description: description ? description : null,
     isPublic: is_public,
+    inviteCode: invite_code ? invite_code : null,
   });
 
   if (!result.ok) {
-    return NextResponse.json({ error: result.error }, { status: 500 });
+    return NextResponse.json(
+      { error: result.error },
+      { status: result.error.includes("taken") ? 409 : 400 },
+    );
   }
 
   return NextResponse.json({

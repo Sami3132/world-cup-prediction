@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { FlagImage } from "@/components/ui/flag-image";
+import { getCountryName } from "@/lib/countries";
 
 export interface MemberListItem {
   userId: string;
@@ -55,9 +57,19 @@ export function MemberList({ slug, members, canManage }: MemberListProps) {
       <ul className="divide-y divide-border rounded-2xl border border-border-s bg-surface">
         {members.map((m) => (
           <li key={m.userId} className="flex items-center gap-3 px-4 py-3">
-            <span className="grid h-8 w-10 shrink-0 place-items-center rounded bg-s3 font-condensed text-[11px] font-bold text-text">
-              {m.favoriteCountry || "—"}
-            </span>
+            {m.favoriteCountry ? (
+              <FlagImage
+                src={`/2026-world-cup-qualifiers-country-flags/${getCountryName(m.favoriteCountry)}.jpg`}
+                code={m.favoriteCountry}
+                name={getCountryName(m.favoriteCountry)}
+                size={32}
+                className="shrink-0 rounded"
+              />
+            ) : (
+              <span className="grid h-8 w-10 shrink-0 place-items-center rounded bg-s3 font-condensed text-[11px] font-bold text-text">
+                —
+              </span>
+            )}
             <span className="min-w-0 flex-1 truncate text-sm text-text">
               {m.username}
             </span>

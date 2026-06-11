@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { FlagImage } from "@/components/ui/flag-image";
 import { Button } from "@/components/ui/button";
+import { getCountryFlagSrc } from "@/lib/countries";
 import type {
   LeaderboardRow,
   LeaderboardStage,
@@ -115,7 +116,12 @@ export function LeaderboardView({
             <span className="w-8 shrink-0 text-center font-condensed text-lg font-bold tabular-nums text-t2">
               {r.rank}
             </span>
-            <FlagImage src="" code={r.favoriteCountry} size={22} />
+            <FlagImage
+              src={getCountryFlagSrc(r.favoriteCountry) ?? ""}
+              code={r.favoriteCountry}
+              name={r.favoriteCountry}
+              size={22}
+            />
             <span className="min-w-0 flex-1 truncate">
               <span className="block truncate text-sm font-medium text-text">
                 @{r.username}

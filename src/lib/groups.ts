@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
-import { slugify } from "./utils";
+import { normalizeInviteCode, slugify } from "./utils";
 import type { Database, GroupRow } from "./supabase/types";
 
 /**
@@ -222,6 +222,7 @@ export interface CreateGroupInput {
   name: string;
   description?: string | null;
   isPublic: boolean;
+  inviteCode?: string | null;
 }
 
 export type CreateGroupResult =
@@ -237,6 +238,20 @@ export async function createGroup(
   input: CreateGroupInput,
 ): Promise<CreateGroupResult> {
   const admin = createAdminClient();
+  const inviteCode = normalizeInviteCode(input.inviteCode ?? input.name);
+
+  if (!inviteCode) {
+    return { ok: false, error: "Invite link is required" };
+  }
+
+  const { data: existingInvite } = await admin
+    .from("groups")
+    .select("id")
+    .eq("invite_code", inviteCode)
+    .maybeSingle();
+  if (existingInvite) {
+    return { ok: false, error: "Invite link is already taken" };
+  }
 
   for (let attempt = 0; attempt < MAX_SLUG_RETRIES; attempt++) {
     const slug = slugify(input.name);
@@ -245,6 +260,7 @@ export async function createGroup(
       .insert({
         name: input.name,
         slug,
+        invite_code: inviteCode,
         admin_id: userId,
         is_public: input.isPublic,
         description: input.description ?? null,
@@ -254,7 +270,28 @@ export async function createGroup(
 
     if (error) {
       // 23505 = unique violation; only retry when it's the slug that clashed.
-      if ((error as { code?: string }).code === "23505") continue;
+      if ((error as { code?: string }).code === "23505") {
+        const [{ data: slugTaken }, { data: inviteTaken }] = await Promise.all([
+          admin
+            .from("groups")
+            .select("id")
+            .eq("slug", slug)
+            .maybeSingle(),
+          admin
+            .from("groups")
+            .select("id")
+            .eq("invite_code", inviteCode)
+            .maybeSingle(),
+        ]);
+
+        if (inviteTaken) {
+          return { ok: false, error: "Invite link is already taken" };
+        }
+        if (slugTaken) {
+          continue;
+        }
+        return { ok: false, error: "Could not create group" };
+      }
       return { ok: false, error: "Could not create group" };
     }
 

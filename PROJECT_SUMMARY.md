@@ -41,7 +41,7 @@ picks, join friend groups, and compete on global + group leaderboards. Dark, fun
 | Predict / prediction loop | ✅ Code done | `/predict` feed (8 match-card states), stage filter chips, **prediction bottom sheet** (Quick W/D/L + Score 0–20, live point estimate via `pointTiers`, mode pref in Zustand), `POST /api/predictions` upsert with server-side kickoff lock. Loaded with the **real WC 2026 group stage (72 matches)**. Awards tab is a stub. Realtime live scores still TBD (no live API) |
 | Match data | ✅ Real group stage | 72 real group fixtures (`wc2026-fixtures.ts` → `load-fixtures.ts`); knockout rounds are TBD placeholders. No live API (paid-only for 2026) — results entered manually |
 | Results / settle | ✅ Manual | Admin enters 90-min scores at `/admin/results`; `settleMatch` scores predictions + rebuilds the leaderboard. Admin = `ADMIN_USERNAMES` env. Cron-based auto-settle/live deferred |
-| Groups + invite | ✅ Code done | Create, list (mine + discover), member-gated detail with **invite link card (Copy + Web Share API)**, public landing `/g/[code]`, join-by-code/link. **Admin controls:** settings page (rename / description / visibility), delete group, remove member; non-admins can leave. All mutations verified against live DB. In-group leaderboard + "your rank" still TBD |
+| Groups + invite | ✅ Code done | Create, list (mine + discover), member-gated detail with **invite link card (Copy + Web Share API)**, **custom invite-link field with availability check**, public landing `/g/[code]`, join-by-code/link. **Admin controls:** settings page (rename / description / visibility), delete group, remove member; non-admins can leave. All mutations verified against live DB. In-group leaderboard + "your rank" still TBD |
 | Scoring / leaderboard libs | ✅ Done | `src/lib/scoring.ts`, `src/lib/leaderboard.ts` ported + typed |
 | API-Football integration | 🟡 Lib ready | `src/lib/api-football.ts` written + typed; not yet wired to crons |
 | Cron jobs | ⬜ Not started | |
@@ -198,6 +198,7 @@ handlers, the remaining `components/{match,leaderboard,groups,awards,profile,onb
 
 ## 8. Build log (newest first)
 
+- **2026-06-11** — **Custom invite links for groups.** `CreateGroupForm` now exposes a user-editable invite-link field, normalizes it to a URL-safe path segment, and checks `/api/groups/invite-code-available` before submit. `POST /api/groups` accepts `invite_code`, and `src/lib/groups.ts` now stores the custom value while rejecting taken links with a 409 response. Group invite/share pages continue to read from `groups.invite_code`, so existing invite flows still work.
 - **2026-06-10** — **Home dashboard + global leaderboard.** `src/lib/leaderboard-read.ts`
   (`getLeaderboard` — live per-user aggregation from all predictions joined to matches-by-stage via the
   admin client; every user appears with 0 by default, ranked points-desc then username; stage filters

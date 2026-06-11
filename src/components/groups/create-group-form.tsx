@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { normalizeInviteCode } from "@/lib/utils";
 import { LockClosedIcon, GlobeAltIcon } from "@heroicons/react/24/outline";
 
 type Visibility = "private" | "public";
@@ -12,14 +13,75 @@ export function CreateGroupForm() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [inviteCodeInput, setInviteCodeInput] = useState("");
+  const [inviteTouched, setInviteTouched] = useState(false);
+  const [inviteAvailable, setInviteAvailable] = useState<boolean | null>(null);
+  const [inviteChecking, setInviteChecking] = useState(false);
   const [visibility, setVisibility] = useState<Visibility>("private");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const nameValid = name.trim().length >= 2 && name.trim().length <= 40;
+  const normalizedInviteCode = normalizeInviteCode(inviteCodeInput);
+
+  useEffect(() => {
+    if (!inviteTouched) {
+      setInviteCodeInput(normalizeInviteCode(name));
+    }
+  }, [inviteTouched, name]);
+
+  useEffect(() => {
+    const code = normalizedInviteCode;
+    if (!code) {
+      setInviteAvailable(null);
+      setInviteChecking(false);
+      return;
+    }
+
+    let active = true;
+    const timer = setTimeout(async () => {
+      setInviteChecking(true);
+      try {
+        const res = await fetch(
+          `/api/groups/invite-code-available?code=${encodeURIComponent(code)}`,
+        );
+        const json = await res.json().catch(() => ({}));
+        if (!active) return;
+        setInviteAvailable(!!json.available);
+      } catch {
+        if (!active) return;
+        setInviteAvailable(null);
+      } finally {
+        if (active) setInviteChecking(false);
+      }
+    }, 350);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [normalizedInviteCode]);
+
+  const inviteValid = normalizedInviteCode.length >= 3;
+  const inviteInteracted = inviteTouched || inviteCodeInput.trim().length > 0;
+  const inviteError =
+    inviteInteracted && inviteValid && inviteAvailable === false
+      ? "Invite link already taken"
+      : inviteInteracted && inviteValid
+        ? null
+        : inviteInteracted
+          ? "Use 3-32 characters: lowercase letters, numbers, and hyphens"
+          : null;
+
+  const canSubmit =
+    nameValid &&
+    inviteValid &&
+    inviteAvailable === true &&
+    !inviteChecking &&
+    !submitting;
 
   async function submit() {
-    if (!nameValid) return;
+    if (!canSubmit) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -30,6 +92,7 @@ export function CreateGroupForm() {
           name: name.trim(),
           description: description.trim(),
           is_public: visibility === "public",
+          invite_code: normalizedInviteCode,
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -66,6 +129,24 @@ export function CreateGroupForm() {
         onChange={(e) => setDescription(e.target.value)}
       />
 
+      <Input
+        label="Invite link"
+        maxLength={32}
+        placeholder="dormies"
+        value={inviteCodeInput}
+        onChange={(e) => {
+          setInviteTouched(true);
+          setInviteCodeInput(e.target.value.toLowerCase());
+        }}
+        onBlur={() => setInviteCodeInput(normalizeInviteCode(inviteCodeInput))}
+        error={inviteError}
+        hint={
+          inviteChecking
+            ? "Checking availability..."
+            : `Your link will be /g/${normalizedInviteCode || "your-link"}`
+        }
+      />
+
       <fieldset>
         <legend className="mb-2 block text-sm font-medium text-t2">
           Visibility
@@ -97,7 +178,7 @@ export function CreateGroupForm() {
       <Button
         fullWidth
         loading={submitting}
-        disabled={!nameValid}
+        disabled={!canSubmit}
         onClick={submit}
       >
         Create group

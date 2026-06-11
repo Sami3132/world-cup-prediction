@@ -54,6 +54,19 @@ export function slugify(name: string): string {
   return `${base || "group"}-${suffix}`;
 }
 
+/**
+ * Normalize a user-facing invite code into a URL-safe path segment.
+ * Unlike `slugify`, this is deterministic so users can customize their link.
+ */
+export function normalizeInviteCode(value: string): string {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 32);
+}
+
 const STAGE_NAMES: Record<string, string> = {
   r32: "Round of 32",
   r16: "Round of 16",

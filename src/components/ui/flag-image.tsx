@@ -48,7 +48,7 @@ export function FlagImage({
       height={size}
       loading="lazy"
       onError={() => setFailed(true)}
-      className={cn("rounded-md object-contain", className)}
+      className={cn("rounded-xl object-contain", className)}
       style={{ width: size, height: size }}
     />
   );
