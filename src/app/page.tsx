@@ -257,7 +257,7 @@ function LeaderboardPeek() {
   const rows = [
     [1, "habtamu", "2,140", true],
     [2, "ibrahim_k", "1,980", false],
-    [3, "sami_wc", "1,755", false],
+    [3, "abebe_wc", "1,755", false],
   ] as const;
 
   return (

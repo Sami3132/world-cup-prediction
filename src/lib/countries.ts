@@ -20,7 +20,7 @@ export const WC_2026_COUNTRIES: Country[] = [
   { code: "BRA", name: "Brazil" },
   { code: "CAN", name: "Canada" },
   { code: "CPV", name: "Cape Verde or Cabo Verde" },
-  { code: "CHI", name: "Chile" },
+  // { code: "CHI", name: "Chile" },
   { code: "COL", name: "Colombia" },
   { code: "COD", name: "Democratic Republic of the Congo or DR Congo" },
   // { code: "CRC", name: "Costa Rica" },
