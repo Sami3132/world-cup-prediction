@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { WC_2026_COUNTRIES } from "@/lib/countries";
+import { FlagImage } from "@/components/ui/flag-image";
+import { WC_2026_COUNTRIES, getCountryFlagSrc } from "@/lib/countries";
 import { CheckCircleIcon, XCircleIcon } from "@heroicons/react/24/solid";
 
 type Availability = "idle" | "checking" | "available" | "taken" | "invalid";
@@ -168,9 +169,13 @@ export default function OnboardingPage() {
                         : "border-border bg-surface text-t2 hover:bg-s2"
                     }`}
                   >
-                    <span className="grid h-7 w-9 shrink-0 place-items-center rounded bg-s3 font-condensed text-[11px] font-bold text-text">
-                      {c.code}
-                    </span>
+                    <FlagImage
+                      src={getCountryFlagSrc(c.code) ?? ""}
+                      code={c.code}
+                      name={c.name}
+                      size={28}
+                      className="rounded-md"
+                    />
                     <span className="truncate">{c.name}</span>
                   </button>
                 );

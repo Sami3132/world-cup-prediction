@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { FlagImage } from "@/components/ui/flag-image";
+import { getCountryFlagSrc } from "@/lib/countries";
 import { usePredictionPrefs } from "@/stores/prediction-prefs";
 import {
   STAGE_MULTIPLIERS,
@@ -161,12 +162,12 @@ export function MatchPredictionSheet({
         {/* Teams */}
         <div className="mt-4 flex items-center justify-between gap-3">
           <div className="flex flex-1 flex-col items-center gap-2">
-            <FlagImage src={match.homeFlag} code={match.homeCode} name={match.homeTeam} size={44} />
+            <FlagImage src={match.homeFlag || (getCountryFlagSrc(match.homeCode) ?? "")} code={match.homeCode} name={match.homeTeam} size={44} />
             <span className="text-center text-xs text-t2">{match.homeTeam}</span>
           </div>
           <span className="font-condensed text-lg font-bold text-t3">vs</span>
           <div className="flex flex-1 flex-col items-center gap-2">
-            <FlagImage src={match.awayFlag} code={match.awayCode} name={match.awayTeam} size={44} />
+            <FlagImage src={match.awayFlag || (getCountryFlagSrc(match.awayCode) ?? "")} code={match.awayCode} name={match.awayTeam} size={44} />
             <span className="text-center text-xs text-t2">{match.awayTeam}</span>
           </div>
         </div>

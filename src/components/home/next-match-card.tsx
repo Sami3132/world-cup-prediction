@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { FlagImage } from "@/components/ui/flag-image";
 import { MatchPredictionSheet } from "@/components/match/match-prediction-sheet";
 import { stageLabel, formatTimeUntil, formatKickoffTime } from "@/lib/utils";
+import { getCountryFlagSrc } from "@/lib/countries";
 import type { FeedMatch } from "@/lib/matches";
 
 /** Home "next match" card: live countdown + opens the prediction sheet. */
@@ -55,7 +56,7 @@ export function NextMatchCard({ match }: { match: FeedMatch }) {
 function Team({ code, flag, name }: { code: string; flag: string; name: string }) {
   return (
     <div className="flex flex-col items-center gap-1.5">
-      <FlagImage src={flag} code={code} name={name} size={40} />
+      <FlagImage src={flag || (getCountryFlagSrc(code) ?? "")} code={code} name={name} size={40} />
       <span className="font-condensed text-sm font-bold uppercase">{code}</span>
     </div>
   );

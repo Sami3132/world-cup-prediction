@@ -4,6 +4,7 @@ import { PencilSquareIcon } from "@heroicons/react/24/outline";
 import { Badge, LiveDot } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
 import { FlagImage } from "@/components/ui/flag-image";
+import { getCountryFlagSrc } from "@/lib/countries";
 import { formatKickoffTime, stageLabel, cn } from "@/lib/utils";
 import type { FeedMatch } from "@/lib/matches";
 
@@ -90,7 +91,7 @@ function TeamSide({
         align === "right" && "flex-row-reverse text-right",
       )}
     >
-      <FlagImage src={flag} code={code} name={name} size={32} />
+      <FlagImage src={flag || (getCountryFlagSrc(code) ?? "")} code={code} name={name} size={32} />
       <span className="min-w-0 truncate text-xs text-t2">{name}</span>
     </div>
   );

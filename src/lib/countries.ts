@@ -7,9 +7,8 @@ export interface Country {
 
 /**
  * WC 2026 nations for the onboarding + award country pickers.
- * NOTE: the full 48-team list was not confirmed at spec time — this is a partial
- * static list. The `sync-fixtures` cron is the source of truth; populate the rest
- * from API-Football (league 1, season 2026) once fixtures are published.
+ * Sourced from public/2026-world-cup-qualifiers-country-flags/ assets.
+ * Includes all 48 participants plus Ethiopia (requested exception).
  */
 export const WC_2026_COUNTRIES: Country[] = [
   { code: "ALG", name: "Algeria" },
@@ -43,6 +42,7 @@ export const WC_2026_COUNTRIES: Country[] = [
   { code: "ITA", name: "Italy" },
   { code: "JAP", name: "Japan" },
   { code: "JOR", name: "Jordan" },
+  {code: "KSA", name: "Saudi Arabia" },
   { code: "KOR", name: "South Korea" },
   { code: "MAR", name: "Morocco" },
   { code: "MEX", name: "Mexico" },
@@ -56,7 +56,6 @@ export const WC_2026_COUNTRIES: Country[] = [
   { code: "QAT", name: "Qatar" },
   { code: "RSA", name: "South Africa" },
   { code: "SCO", name: "Scotland" },
-  { code: "SAU", name: "Saudi Arabia" },
   { code: "SEN", name: "Senegal" },
   { code: "ESP", name: "Spain" },
   { code: "SWE", name: "Sweden" },
