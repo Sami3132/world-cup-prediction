@@ -6,9 +6,11 @@ import {
 } from "@heroicons/react/24/outline";
 import { TopBar } from "@/components/layout/top-bar";
 import { PageContainer } from "@/components/layout/page-container";
+import { FlagImage } from "@/components/ui/flag-image";
+import { ProfileEditor } from "@/components/profile/profile-editor";
 import { getCurrentUser, isAdmin } from "@/lib/auth";
-import { getProfileStats } from "@/lib/profile";
-import { getCountryName } from "@/lib/countries";
+import { getProfileStats, usernameChangeStatus } from "@/lib/profile";
+import { getCountryName, getCountryFlagSrc } from "@/lib/countries";
 
 function pts(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
@@ -21,6 +23,11 @@ export default async function ProfilePage() {
   const stats = await getProfileStats(user.id);
   const joined = user.created_at
     ? format(new Date(user.created_at), "MMMM yyyy")
+    : null;
+
+  const usernameStatus = usernameChangeStatus(user.username_changed_at);
+  const usernameAvailableLabel = usernameStatus.availableAt
+    ? format(new Date(usernameStatus.availableAt), "MMMM d")
     : null;
 
   const metrics: [string, string][] = [
@@ -37,21 +44,39 @@ export default async function ProfilePage() {
       <PageContainer className="pt-6">
         {/* Identity card */}
         <div className="flex items-center gap-4 rounded-3xl border border-border-s bg-surface p-5 shadow-soft">
-          <span className="grid h-16 w-16 place-items-center rounded-2xl bg-accent-dim font-condensed text-2xl font-extrabold text-accent">
-            {user.username.slice(0, 2).toUpperCase()}
-          </span>
+          <FlagImage
+            src={getCountryFlagSrc(user.favorite_country) ?? ""}
+            code={user.favorite_country}
+            name={getCountryName(user.favorite_country)}
+            size={64}
+            className="shrink-0 rounded-2xl"
+          />
           <div className="min-w-0">
             <h2 className="truncate font-condensed text-2xl font-bold uppercase tracking-tight">
               @{user.username}
             </h2>
             <p className="mt-0.5 flex items-center gap-1.5 text-sm text-t2">
-              <span className="grid h-5 w-7 place-items-center rounded bg-s3 text-[10px] font-bold text-text">
-                {user.favorite_country}
-              </span>
+              <FlagImage
+                src={getCountryFlagSrc(user.favorite_country) ?? ""}
+                code={user.favorite_country}
+                name={getCountryName(user.favorite_country)}
+                size={20}
+                className="shrink-0 rounded"
+              />
               {getCountryName(user.favorite_country)} fan
             </p>
             {joined && <p className="mt-0.5 text-xs text-t3">Joined {joined}</p>}
           </div>
+        </div>
+
+        {/* Edit profile */}
+        <div className="mt-4">
+          <ProfileEditor
+            initialUsername={user.username}
+            initialCountry={user.favorite_country}
+            canChangeUsername={usernameStatus.canChange}
+            usernameAvailableLabel={usernameAvailableLabel}
+          />
         </div>
 
         {/* Stats */}

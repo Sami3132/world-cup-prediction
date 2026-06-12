@@ -10,6 +10,30 @@ export interface ProfileStats {
   correctResults: number;
 }
 
+/** A username may be changed at most once every 7 days. */
+export const USERNAME_CHANGE_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
+
+export interface UsernameChangeStatus {
+  /** Whether the user may change their username right now. */
+  canChange: boolean;
+  /** When the next change becomes available (ISO), or null if available now. */
+  availableAt: string | null;
+}
+
+/**
+ * Whether a username change is allowed, given the last-changed timestamp.
+ * A NULL timestamp means it has never been changed → the first change is free.
+ */
+export function usernameChangeStatus(
+  usernameChangedAt: string | null,
+  now: number = Date.now(),
+): UsernameChangeStatus {
+  if (!usernameChangedAt) return { canChange: true, availableAt: null };
+  const nextAt = new Date(usernameChangedAt).getTime() + USERNAME_CHANGE_COOLDOWN_MS;
+  if (now >= nextAt) return { canChange: true, availableAt: null };
+  return { canChange: false, availableAt: new Date(nextAt).toISOString() };
+}
+
 /**
  * A user's headline stats for their profile. Rank + points + counts come from the
  * live leaderboard aggregation; correct-results is summed from settled predictions.
