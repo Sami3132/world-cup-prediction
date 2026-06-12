@@ -81,7 +81,7 @@ export default async function GroupDetailPage({
               href="/predict"
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3.5 font-bold text-bg shadow-glow-green transition-transform active:scale-98 hover:bg-accent-strong"
             >
-              <PlayIcon className="h-5 w-5" />
+              {/* <PlayIcon className="h-5 w-5" /> */}
               Predict now
             </Link>
           </div>
