@@ -5,7 +5,7 @@
 > [`worldcup-predictor-spec.md`](./worldcup-predictor-spec.md); this file tracks **status, plan,
 > decisions, and process**. Keep it updated as the build progresses.
 >
-> Last updated: **2026-06-10**
+> Last updated: **2026-06-12**
 
 ---
 
@@ -36,8 +36,10 @@ picks, join friend groups, and compete on global + group leaderboards. Dark, fun
 | Database (Supabase) | 🟡 Code ready | Migration `supabase/migrations/0001_init.sql`, clients, and hand-authored types written. **No live project yet** — needs user to create one + run migration |
 | Auth + onboarding | ✅ Code done | Google OAuth + email magic link `/login`, `auth/callback` (code→session), `auth/signout`, two-step `/onboarding` (debounced username check + country picker), `middleware.ts` route guards, `(app)` layout enforces onboarding, `lib/auth.ts` helpers. **Needs live Supabase to exercise end-to-end** |
 | UI primitives + app shell | ✅ Done | `components/ui/*` (button, input, badge, spinner, bottom-sheet, flag-image, empty-state) + `components/layout/*` (bottom-nav, top-bar, page-container) + Providers |
-| App pages (home/predict/leaderboard/groups/profile) | 🟡 Mostly built | `/home`, `/predict`, `/leaderboard`, `/groups` fully built; `/profile` still an EmptyState stub |
-| API routes | 🟡 Started | `/api/onboarding`, `/api/username-available`, `/api/groups`(+`[slug]` edit/delete, members, leave, join), `/api/predictions` (upsert + server lock), `/api/leaderboard` (ranked + viewer), `/api/admin/matches/[id]/result` (settle). Awards/users routes TBD |
+| App pages (home/predict/leaderboard/groups/profile) | ✅ Built | `/home`, `/predict` (+awards), `/leaderboard`, `/groups`, `/profile` all built. Public profile `/profile/[username]` still TBD |
+| API routes | 🟡 Started | onboarding, username-available, groups(+slug/members/leave/join/invite-code), predictions, leaderboard, **awards**, admin/matches/[id]/result. Users routes TBD |
+| Awards | ✅ Code done | `/predict/awards` — 5 cards (winner picker + 4 player text), auto-save, locks when all R16 finished. `POST /api/awards`. Settle/scoring of awards is manual/TBD |
+| Profile | ✅ Built | `/profile` — identity, real stats (points/predictions/exact/correct/rank), joined date, admin "Enter Results" button (admins only), sign out |
 | Predict / prediction loop | ✅ Code done | `/predict` feed (8 match-card states), stage filter chips, **prediction bottom sheet** (Quick W/D/L + Score 0–20, live point estimate via `pointTiers`, mode pref in Zustand), `POST /api/predictions` upsert with server-side kickoff lock. Loaded with the **real WC 2026 group stage (72 matches)**. Awards tab is a stub. Realtime live scores still TBD (no live API) |
 | Match data | ✅ Real group stage | 72 real group fixtures (`wc2026-fixtures.ts` → `load-fixtures.ts`); knockout rounds are TBD placeholders. No live API (paid-only for 2026) — results entered manually |
 | Results / settle | ✅ Manual | Admin enters 90-min scores at `/admin/results`; `settleMatch` scores predictions + rebuilds the leaderboard. Admin = `ADMIN_USERNAMES` env. Cron-based auto-settle/live deferred |
@@ -47,7 +49,7 @@ picks, join friend groups, and compete on global + group leaderboards. Dark, fun
 | Cron jobs | ⬜ Not started | |
 | Realtime live scores | ⬜ Not started | |
 
-**One-line status:** Auth/onboarding + Groups (invite + admin) + **core prediction loop** + the **real WC 2026 group stage (72 fixtures)** + **manual results/settle** + **`/home` dashboard** + **global `/leaderboard`** (live-aggregated, stage filters, your-rank). No live API (2026 is paid-only) — live scores out, results entered by hand; knockout rounds TBD. Build green (27 routes). Next: awards, `/profile`, group leaderboard.
+**One-line status:** Full player journey is in place — auth/onboarding, the real WC 2026 group stage (72 fixtures), the prediction loop, **awards picks**, manual results/settle, `/home`, global `/leaderboard`, `/groups` (invite + admin), `/profile` (real stats + admin entry), and a route-change top loader. No live API (2026 paid-only) — live scores out, results entered by hand; knockout rounds TBD. Build green. Next: award settling/scoring, group leaderboard, public profiles.
 
 ---
 
@@ -155,7 +157,7 @@ worldcup-predictor/
 │       ├── home/page.tsx                    # dashboard: rank, next match, recent results, awards
 │       ├── leaderboard/page.tsx             # global ranked board + your-rank card
 │       ├── predict/page.tsx                 # match feed + Quick/Score prediction sheet
-│       ├── predict/awards/page.tsx          # awards tab (stub)
+│       ├── predict/awards/page.tsx          # awards: 5 picks, auto-save, R16 lock
 │       ├── admin/results/page.tsx           # admin: enter 90-min results (settle)
 │       ├── groups/page.tsx                  # list: my groups + discover + join-by-code
 │       ├── groups/new/page.tsx              # create form
@@ -168,6 +170,7 @@ worldcup-predictor/
 │   ├── ui/        button, input, badge, spinner, bottom-sheet, confirm-dialog, flag-image, empty-state
 │   ├── match/     stage-filter, match-card, match-prediction-sheet, match-feed, predict-tabs
 │   ├── home/      next-match-card
+│   ├── awards/    award-cards (country picker + player text, auto-save)
 │   ├── leaderboard/  leaderboard-view
 │   ├── admin/     result-entry-list
 │   ├── groups/    invite-share-card, create-group-form, join-group-button, join-by-code-form,
@@ -181,6 +184,8 @@ worldcup-predictor/
 │   ├── matches.ts getPredictFeed (matches + own predictions → FeedMatch)
 │   ├── predictions.ts  upsertPrediction (server-side kickoff lock)
 │   ├── leaderboard-read.ts  getLeaderboard (live ranked aggregation + viewer rank)
+│   ├── awards.ts  award defs, lock check, upsert
+│   ├── profile.ts  getProfileStats
 │   ├── settle.ts  settleMatch (score predictions + rebuild leaderboard)
 │   ├── wc2026-fixtures.ts  real group-stage fixtures (source of truth)
 │   ├── scoring.ts, leaderboard.ts, api-football.ts, countries.ts, utils.ts
@@ -198,6 +203,16 @@ handlers, the remaining `components/{match,leaderboard,groups,awards,profile,onb
 
 ## 8. Build log (newest first)
 
+- **2026-06-12** — **Awards, profile stats, admin access, route loader.** Built the **awards** flow:
+  `src/lib/awards.ts` (`AWARD_DEFS`, `getAwards`, `areAwardsLocked` = all R16 finished, `upsertAward`),
+  `POST /api/awards`, and the `/predict/awards` page — five cards (Winner = compact country picker in a
+  bottom sheet, four player awards = free text), each **auto-saves** on select/blur, read-only when
+  locked. **Profile** (`/profile`) now shows real stats (points/predictions/exact/correct/rank via
+  `getProfileStats` → `getLeaderboard`) + joined date, and an **admin "Enter Results" button** (visible
+  only to `isAdmin`) linking to `/admin/results`. Added a self-contained **top progress bar**
+  (`components/ui/top-loader.tsx`, mounted in `Providers` under Suspense) that animates on every route
+  change — intercepts link clicks + History API, completes on path/search change. Verified award
+  upsert/replace + lock state against the live DB. `tsc` + `build` green (awards routes live).
 - **2026-06-11** — **Custom invite links for groups.** `CreateGroupForm` now exposes a user-editable invite-link field, normalizes it to a URL-safe path segment, and checks `/api/groups/invite-code-available` before submit. `POST /api/groups` accepts `invite_code`, and `src/lib/groups.ts` now stores the custom value while rejecting taken links with a 409 response. Group invite/share pages continue to read from `groups.invite_code`, so existing invite flows still work.
 - **2026-06-10** — **Home dashboard + global leaderboard.** `src/lib/leaderboard-read.ts`
   (`getLeaderboard` — live per-user aggregation from all predictions joined to matches-by-stage via the
@@ -338,10 +353,10 @@ Phased so each step is independently shippable and buildable. Check items off as
 - [x] `/home` dashboard (rank, next match, recent results, awards nudge).
 
 **Phase 4 — Awards, leaderboard, groups, profile**
-- [ ] Awards page + `/api/awards` (lock when all R16 finished).
+- [x] Awards page + `/api/awards` (lock when all R16 finished).
 - [x] Global leaderboard (live-aggregated, stage filters, your-rank card, paginated). *(Group leaderboard + "my country fans" filter still TBD.)*
 - [x] Groups: create/join/invite (Web Share API), group detail, **admin controls (settings/rename/visibility, delete, remove member), leave group.**
-- [ ] Profile (own + public), prediction history, stats.
+- [x] Profile (own): identity, stats, admin entry, sign out. *(Public `/profile/[username]` + prediction history still TBD.)*
 
 **Phase 5 — Live + automation**
 - [ ] `vercel.json` crons: sync-fixtures, sync-live, settle-matches (CRON_SECRET auth).
@@ -425,7 +440,10 @@ The service-role key is used **only** in cron routes (`src/lib/supabase/admin.ts
   auto-settle crons (Phase 5) are out until a paid API is added; the card "live" state still renders if a
   match is ever marked live. Admins are listed in `ADMIN_USERNAMES` (env) — set it in `.env.local`.
 - **Predict card states 5/6 (points) light up after an admin settles a match;** state 8 ("calculating")
-  is effectively skipped since settle is synchronous. The Awards tab is a stub (Phase 4).
+  is effectively skipped since settle is synchronous.
+- **Award settling is not built.** Players make award picks and they lock when R16 finishes, but there's
+  no path yet to enter the official winners and award `AWARD_POINTS` — that's manual/TBD (spec §14). Until
+  then award picks contribute 0 to leaderboard totals.
 
 ---
 

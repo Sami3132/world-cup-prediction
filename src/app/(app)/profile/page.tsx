@@ -1,13 +1,35 @@
 import Link from "next/link";
+import { format } from "date-fns";
+import {
+  ArrowRightStartOnRectangleIcon,
+  CogIcon,
+} from "@heroicons/react/24/outline";
 import { TopBar } from "@/components/layout/top-bar";
 import { PageContainer } from "@/components/layout/page-container";
 import { getCurrentUser, isAdmin } from "@/lib/auth";
+import { getProfileStats } from "@/lib/profile";
 import { getCountryName } from "@/lib/countries";
-import { ArrowRightStartOnRectangleIcon, CogIcon } from "@heroicons/react/24/outline";
+
+function pts(n: number): string {
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
 
 export default async function ProfilePage() {
   const user = await getCurrentUser();
   if (!user) return null; // layout guards this, but keep TS happy
+
+  const stats = await getProfileStats(user.id);
+  const joined = user.created_at
+    ? format(new Date(user.created_at), "MMMM yyyy")
+    : null;
+
+  const metrics: [string, string][] = [
+    ["Points", pts(stats.points)],
+    ["Predictions", String(stats.predictionsMade)],
+    ["Exact", String(stats.exactScores)],
+    ["Correct", String(stats.correctResults)],
+    ["Rank", stats.rank ? `#${stats.rank}` : "—"],
+  ];
 
   return (
     <>
@@ -26,18 +48,18 @@ export default async function ProfilePage() {
               <span className="grid h-5 w-7 place-items-center rounded bg-s3 text-[10px] font-bold text-text">
                 {user.favorite_country}
               </span>
-              {getCountryName(user.favorite_country)}
+              {getCountryName(user.favorite_country)} fan
             </p>
+            {joined && <p className="mt-0.5 text-xs text-t3">Joined {joined}</p>}
           </div>
         </div>
 
-        {/* Stats placeholder (real numbers once predictions exist) */}
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          {[
-            ["Points", "0.0"],
-            ["Predictions", "0"],
-            ["Exact", "0"],
-          ].map(([label, value]) => (
+        {/* Stats */}
+        <h3 className="mb-2 mt-6 text-xs font-bold uppercase tracking-widest text-t3">
+          Stats
+        </h3>
+        <div className="grid grid-cols-3 gap-2">
+          {metrics.map(([label, value]) => (
             <div
               key={label}
               className="rounded-2xl border border-border bg-surface px-2 py-4 text-center"
@@ -52,13 +74,14 @@ export default async function ProfilePage() {
           ))}
         </div>
 
-        {/* Admin button */}
+        {/* Admin entry (admins only) */}
         {isAdmin(user) && (
-          <Link href="/admin/results" className="block">
-            <button className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-gold-dim bg-gold-dim py-3.5 font-medium text-gold transition-colors hover:bg-gold-dim/80 active:scale-98">
-              <CogIcon className="h-5 w-5" />
-              Enter Results
-            </button>
+          <Link
+            href="/admin/results"
+            className="mt-6 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-gold-dim bg-gold-dim py-3.5 font-medium text-gold transition-colors hover:bg-gold-dim/80 active:scale-98"
+          >
+            <CogIcon className="h-5 w-5" />
+            Enter Results
           </Link>
         )}
 
