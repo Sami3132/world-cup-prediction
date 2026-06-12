@@ -257,7 +257,7 @@ export function MatchPredictionSheet({
           <Button fullWidth disabled={!canSubmit} loading={submitting} onClick={submit}>
             {existing ? "Update prediction" : "Confirm prediction"}
           </Button>
-          <p className="mt-2 text-center text-xs text-t3">
+          <p className="mt-2 font-bold text-white text-center text-xs text-t3">
             Locks at {formatKickoffTime(match.kickoffUtc)} ·{" "}
             {formatKickoffDate(match.kickoffUtc)}
           </p>

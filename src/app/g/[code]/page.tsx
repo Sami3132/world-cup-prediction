@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { UsersIcon } from "@heroicons/react/24/outline";
 import { JoinGroupButton } from "@/components/groups/join-group-button";
+import { InviteExplainer } from "@/components/groups/invite-explainer";
 import { getCurrentUser } from "@/lib/auth";
 import { getGroupByInviteCode } from "@/lib/groups";
 
@@ -81,8 +82,9 @@ export default async function InviteLandingPage({
   const loginHref = `/login?redirect=${encodeURIComponent(`/g/${code}`)}`;
 
   return (
-    <Shell>
-      <div className="w-full text-center">
+    <main className="mx-auto flex min-h-dvh max-w-content flex-col px-5 pb-14 pt-safe">
+      {/* Hero + primary join */}
+      <div className="w-full pt-14 text-center">
         <div className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-2xl bg-accent-dim shadow-glow-green">
           <UsersIcon className="h-7 w-7 text-accent" />
         </div>
@@ -111,7 +113,18 @@ export default async function InviteLandingPage({
           </p>
         )}
       </div>
-    </Shell>
+
+      {/* What is this — for first-time visitors */}
+      <InviteExplainer />
+
+      {/* Secondary join so they don't have to scroll back up */}
+      <div className="mt-10">
+        <JoinGroupButton code={code} isAuthed={!!user} loginHref={loginHref} />
+        <p className="mt-3 text-center text-xs text-t3">
+          Joining {group.name} · free, no app to download.
+        </p>
+      </div>
+    </main>
   );
 }
 

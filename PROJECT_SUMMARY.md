@@ -173,7 +173,7 @@ worldcup-predictor/
 │   ├── awards/    award-cards (country picker + player text, auto-save)
 │   ├── leaderboard/  leaderboard-view
 │   ├── admin/     result-entry-list
-│   ├── groups/    invite-share-card, create-group-form, join-group-button, join-by-code-form,
+│   ├── groups/    invite-share-card, invite-explainer, create-group-form, join-group-button, join-by-code-form,
 │   │              group-card, member-list, group-settings-form, delete-group-button, leave-group-button
 │   └── layout/    bottom-nav, top-bar, page-container
 ├── src/stores/    prediction-prefs.ts       # Zustand: preferred prediction mode (per session)
@@ -203,6 +203,12 @@ handlers, the remaining `components/{match,leaderboard,groups,awards,profile,onb
 
 ## 8. Build log (newest first)
 
+- **2026-06-12** — **Invite landing now explains the game.** Added `components/groups/invite-explainer.tsx`
+  — a styled, server-rendered "How it works" section on the public `/g/[code]` page so a first-time
+  visitor understands the app without the inviter explaining it (the pitch, Quick vs Score, the points
+  table + stage multipliers + 90-min rule, award picks, groups/leaderboard, join-anytime, kickoff lock).
+  Restructured the page from vertically-centered to top-aligned scroll, with a primary join CTA up top and
+  a secondary one after the explainer. `tsc` + `build` green.
 - **2026-06-12** — **Awards, profile stats, admin access, route loader.** Built the **awards** flow:
   `src/lib/awards.ts` (`AWARD_DEFS`, `getAwards`, `areAwardsLocked` = all R16 finished, `upsertAward`),
   `POST /api/awards`, and the `/predict/awards` page — five cards (Winner = compact country picker in a
