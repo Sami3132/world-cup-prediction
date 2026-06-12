@@ -25,12 +25,15 @@ interface LeaderboardViewProps {
   initialRows: LeaderboardRow[];
   initialViewer: LeaderboardRow | null;
   totalCount: number;
+  /** API path that returns a LeaderboardPage. Defaults to the global board. */
+  endpoint?: string;
 }
 
 export function LeaderboardView({
   initialRows,
   initialViewer,
   totalCount,
+  endpoint = "/api/leaderboard",
 }: LeaderboardViewProps) {
   const [stage, setStage] = useState<LeaderboardStage>("all");
   const [rows, setRows] = useState(initialRows);
@@ -42,7 +45,7 @@ export function LeaderboardView({
     setLoading(true);
     try {
       const res = await fetch(
-        `/api/leaderboard?stage=${nextStage}&limit=${PAGE_SIZE}&offset=${offset}`,
+        `${endpoint}?stage=${nextStage}&limit=${PAGE_SIZE}&offset=${offset}`,
       );
       const json = await res.json();
       setViewer(json.viewer ?? null);

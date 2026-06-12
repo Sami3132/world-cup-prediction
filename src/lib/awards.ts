@@ -2,24 +2,27 @@ import { createClient } from "./supabase/server";
 import { createAdminClient } from "./supabase/admin";
 import { AWARD_POINTS } from "./scoring";
 import { isValidCountryCode } from "./countries";
+import { isValidPlayerName, type PlayerAwardFilter } from "./players";
 import type { AwardType } from "./supabase/types";
 
 export interface AwardDef {
   type: AwardType;
   label: string;
   points: number;
-  /** "country" → pick from the WC nations; "player" → free-text name. */
+  /** "country" → pick from the WC nations; "player" → pick from the squads. */
   kind: "country" | "player";
+  /** For player awards, which slice of the squad lists is eligible. */
+  filter?: PlayerAwardFilter;
   hint: string;
 }
 
 /** The five tournament awards, in display order (spec §5.1 / §10.10). */
 export const AWARD_DEFS: AwardDef[] = [
   { type: "winner", label: "Tournament Winner", points: AWARD_POINTS.winner, kind: "country", hint: "Who lifts the trophy?" },
-  { type: "golden_boot", label: "Golden Boot", points: AWARD_POINTS.golden_boot, kind: "player", hint: "Top goalscorer" },
-  { type: "top_assist", label: "Top Assister", points: AWARD_POINTS.top_assist, kind: "player", hint: "Most assists" },
-  { type: "golden_glove", label: "Golden Glove", points: AWARD_POINTS.golden_glove, kind: "player", hint: "Best goalkeeper" },
-  { type: "best_young", label: "Best Young Player", points: AWARD_POINTS.best_young, kind: "player", hint: "Best player born 2005 or later" },
+  { type: "golden_boot", label: "Golden Boot", points: AWARD_POINTS.golden_boot, kind: "player", filter: "all", hint: "Top goalscorer" },
+  { type: "top_assist", label: "Top Assister", points: AWARD_POINTS.top_assist, kind: "player", filter: "all", hint: "Most assists" },
+  { type: "golden_glove", label: "Golden Glove", points: AWARD_POINTS.golden_glove, kind: "player", filter: "gk", hint: "Best goalkeeper" },
+  { type: "best_young", label: "Best Young Player", points: AWARD_POINTS.best_young, kind: "player", filter: "young", hint: "Best player born 2005 or later" },
 ];
 
 const AWARD_TYPES = new Set(AWARD_DEFS.map((d) => d.type));
@@ -77,8 +80,8 @@ export async function upsertAward(
     if (!isValidCountryCode(trimmed)) {
       return { ok: false, error: "Pick a valid team", status: 400 };
     }
-  } else if (trimmed.length === 0 || trimmed.length > 80) {
-    return { ok: false, error: "Enter a player name", status: 400 };
+  } else if (!isValidPlayerName(trimmed)) {
+    return { ok: false, error: "Pick a player from the squads", status: 400 };
   }
 
   const supabase = await createClient();

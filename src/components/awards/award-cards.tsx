@@ -4,12 +4,17 @@ import { useMemo, useState } from "react";
 import {
   CheckCircleIcon,
   ChevronRightIcon,
-  PencilSquareIcon,
 } from "@heroicons/react/24/outline";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { FlagImage } from "@/components/ui/flag-image";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { WC_2026_COUNTRIES, getCountryName } from "@/lib/countries";
+import {
+  WC_2026_COUNTRIES,
+  getCountryName,
+  getCountryFlagSrc,
+} from "@/lib/countries";
+import { playersForFilter, type Player } from "@/lib/players";
 import type { AwardDef } from "@/lib/awards";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -182,7 +187,27 @@ export function CountryAwardCard({
   );
 }
 
-/** Player awards — free-text name, auto-saved on blur. */
+function PlayerRow({ p }: { p: Player }) {
+  return (
+    <span className="flex items-center gap-2">
+      <FlagImage
+        src={getCountryFlagSrc(p.code) ?? ""}
+        code={p.code}
+        name={getCountryName(p.code)}
+        size={22}
+        className="shrink-0 rounded"
+      />
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate text-sm text-text">{p.name}</span>
+        <span className="truncate text-[11px] text-t3">
+          {p.pos} · {p.club}
+        </span>
+      </span>
+    </span>
+  );
+}
+
+/** Player awards — pick from the eligible squad list (bottom-sheet search). */
 export function PlayerAwardCard({
   def,
   initialValue,
@@ -193,18 +218,42 @@ export function PlayerAwardCard({
   locked: boolean;
 }) {
   const [value, setValue] = useState(initialValue);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const [state, setState] = useState<SaveState>("idle");
   const [error, setError] = useState<string | null>(null);
 
-  async function commit() {
-    const trimmed = value.trim();
-    if (trimmed === initialValue || trimmed === "") {
-      setState("idle");
-      return;
-    }
+  const pool = useMemo(
+    () => playersForFilter(def.filter ?? "all"),
+    [def.filter],
+  );
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = q
+      ? pool.filter(
+          (p) =>
+            p.name.toLowerCase().includes(q) ||
+            p.club.toLowerCase().includes(q) ||
+            getCountryName(p.code).toLowerCase().includes(q),
+        )
+      : pool;
+    // Cap the rendered list — the full pool can be ~1.3k rows.
+    return list.slice(0, 100);
+  }, [query, pool]);
+
+  const selected = useMemo(
+    () => pool.find((p) => p.name === value),
+    [pool, value],
+  );
+
+  async function pick(name: string) {
+    setOpen(false);
+    setQuery("");
+    setValue(name);
     setState("saving");
     setError(null);
-    const r = await saveAward(def.type, trimmed);
+    const r = await saveAward(def.type, name);
     if (r.ok) {
       setState("saved");
     } else {
@@ -223,28 +272,65 @@ export function PlayerAwardCard({
 
   return (
     <CardShell def={def}>
-      <Input
-        placeholder="Player name"
-        value={value}
-        onChange={(e) => {
-          setValue(e.target.value);
-          setState("idle");
-        }}
-        onBlur={commit}
-        autoComplete="off"
-        rightSlot={
-          state === "saving" ? (
-            <Spinner size={16} className="text-t2" />
-          ) : state === "saved" ? (
-            <CheckCircleIcon className="h-5 w-5 text-accent" />
-          ) : value ? (
-            <PencilSquareIcon className="h-4 w-4 text-t3" />
-          ) : null
-        }
-      />
+      <button
+        onClick={() => setOpen(true)}
+        className="flex w-full items-center justify-between gap-2 rounded-xl border border-border-s bg-s3 px-3 py-2.5 text-left"
+      >
+        {selected ? (
+          <PlayerRow p={selected} />
+        ) : value ? (
+          // Pre-existing free-text pick from before the picker existed.
+          <span className="text-sm text-text">{value}</span>
+        ) : (
+          <span className="text-sm text-t3">Choose a player</span>
+        )}
+        <ChevronRightIcon className="h-4 w-4 shrink-0 text-t3" />
+      </button>
       <div className="mt-2 min-h-[1rem]">
-        {state === "error" && <StatusLine state={state} error={error} />}
+        <StatusLine state={state} error={error} />
       </div>
+
+      <BottomSheet
+        open={open}
+        onClose={() => setOpen(false)}
+        ariaLabel={`Pick the ${def.label}`}
+      >
+        <div className="pb-2">
+          <h3 className="mb-3 font-condensed text-xl font-bold uppercase">
+            {def.label}
+          </h3>
+          <Input
+            placeholder="Search players, clubs, teams"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            autoComplete="off"
+          />
+          <div className="mt-3 max-h-[55vh] space-y-1 overflow-y-auto">
+            {filtered.length === 0 ? (
+              <p className="px-1 py-6 text-center text-sm text-t3">
+                No players found
+              </p>
+            ) : (
+              filtered.map((p) => (
+                <button
+                  key={`${p.code}-${p.name}`}
+                  onClick={() => pick(p.name)}
+                  className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left ${
+                    value === p.name
+                      ? "border-accent bg-accent-dim"
+                      : "border-border bg-surface hover:bg-s2"
+                  }`}
+                >
+                  <PlayerRow p={p} />
+                  {value === p.name && (
+                    <CheckCircleIcon className="h-5 w-5 shrink-0 text-accent" />
+                  )}
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      </BottomSheet>
     </CardShell>
   );
 }

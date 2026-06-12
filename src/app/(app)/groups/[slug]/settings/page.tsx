@@ -5,6 +5,7 @@ import { TopBar } from "@/components/layout/top-bar";
 import { PageContainer } from "@/components/layout/page-container";
 import { GroupSettingsForm } from "@/components/groups/group-settings-form";
 import { DeleteGroupButton } from "@/components/groups/delete-group-button";
+import { MemberList } from "@/components/groups/member-list";
 import { getCurrentUser } from "@/lib/auth";
 import { getGroupForViewer } from "@/lib/groups";
 
@@ -43,6 +44,13 @@ export default async function GroupSettingsPage({
           initialDescription={group.description ?? ""}
           initialIsPublic={group.isPublic}
         />
+
+        <section>
+          <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-t3">
+            Members ({group.memberCount})
+          </h2>
+          <MemberList slug={slug} members={group.members} canManage />
+        </section>
 
         <section>
           <h2 className="mb-1 text-xs font-semibold uppercase tracking-widest text-danger">

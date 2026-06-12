@@ -5,10 +5,11 @@ import { TopBar } from "@/components/layout/top-bar";
 import { PageContainer } from "@/components/layout/page-container";
 import { Badge } from "@/components/ui/badge";
 import { InviteShareCard } from "@/components/groups/invite-share-card";
-import { MemberList } from "@/components/groups/member-list";
 import { LeaveGroupButton } from "@/components/groups/leave-group-button";
+import { LeaderboardView } from "@/components/leaderboard/leaderboard-view";
 import { getCurrentUser } from "@/lib/auth";
 import { getGroupForViewer } from "@/lib/groups";
+import { getGroupLeaderboard } from "@/lib/leaderboard-read";
 
 export default async function GroupDetailPage({
   params,
@@ -21,6 +22,12 @@ export default async function GroupDetailPage({
 
   const group = await getGroupForViewer(slug, user.id);
   if (!group) notFound();
+
+  const board = await getGroupLeaderboard({
+    memberIds: group.members.map((m) => m.userId),
+    viewerUserId: user.id,
+    limit: 50,
+  });
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "";
   const inviteUrl = `${appUrl}/g/${group.inviteCode}`;
@@ -69,12 +76,13 @@ export default async function GroupDetailPage({
 
         <section>
           <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-t3">
-            Members
+            Ranking
           </h2>
-          <MemberList
-            slug={group.slug}
-            members={group.members}
-            canManage={group.isAdmin}
+          <LeaderboardView
+            initialRows={board.rows}
+            initialViewer={board.viewer}
+            totalCount={board.totalCount}
+            endpoint={`/api/groups/${group.slug}/leaderboard`}
           />
         </section>
 
