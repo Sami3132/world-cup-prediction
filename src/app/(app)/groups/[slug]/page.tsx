@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Cog6ToothIcon } from "@heroicons/react/24/outline";
+import { Cog6ToothIcon, PlayIcon } from "@heroicons/react/24/outline";
 import { TopBar } from "@/components/layout/top-bar";
 import { PageContainer } from "@/components/layout/page-container";
 import { Badge } from "@/components/ui/badge";
@@ -68,13 +68,23 @@ export default async function GroupDetailPage({
           )}
         </header>
 
-        {/* The invite surface — only members can read the code (enforced server-side). */}
+        {/* Member actions: share the invite (only members can read the code,
+            enforced server-side) and jump straight to predicting. */}
         {group.isMember && (
-          <InviteShareCard
-            groupName={group.name}
-            inviteUrl={inviteUrl}
-            displayPath={displayPath}
-          />
+          <div className="space-y-2">
+            <InviteShareCard
+              groupName={group.name}
+              inviteUrl={inviteUrl}
+              displayPath={displayPath}
+            />
+            <Link
+              href="/predict"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3.5 font-bold text-bg shadow-glow-green transition-transform active:scale-98 hover:bg-accent-strong"
+            >
+              <PlayIcon className="h-5 w-5" />
+              Predict now
+            </Link>
+          </div>
         )}
 
         <section>

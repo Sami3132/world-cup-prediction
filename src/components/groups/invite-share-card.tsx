@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
 import {
   CheckIcon,
   ClipboardIcon,
@@ -17,15 +18,16 @@ interface InviteShareCardProps {
 }
 
 /**
- * Invite link card: tap-to-copy monospace link + Copy / Share actions.
- * Share uses the Web Share API where available (iOS Safari, Android Chrome),
- * falling back to clipboard copy everywhere else.
+ * Invite control: a Share button that opens a bottom sheet with the invite link
+ * (tap-to-copy monospace link + Copy / Share actions). Share uses the Web Share
+ * API where available (iOS Safari, Android Chrome), falling back to clipboard.
  */
 export function InviteShareCard({
   groupName,
   inviteUrl,
   displayPath,
 }: InviteShareCardProps) {
+  const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [canShare] = useState(
     () => typeof navigator !== "undefined" && "share" in navigator,
@@ -56,47 +58,59 @@ export function InviteShareCard({
   }
 
   return (
-    <section className="rounded-2xl border border-border-s bg-surface p-4">
-      <h2 className="text-xs font-semibold uppercase tracking-widest text-t3">
-        Invite link
-      </h2>
+    <>
+      <Button variant="ghost" fullWidth onClick={() => setOpen(true)}>
+        <ShareIcon className="h-5 w-5" />
+        Share invite link
+      </Button>
 
-      <button
-        onClick={copy}
-        title="Tap to copy"
-        className="mt-2 flex w-full items-center justify-between gap-3 rounded-xl bg-s3 px-3 py-2.5 text-left"
+      <BottomSheet
+        open={open}
+        onClose={() => setOpen(false)}
+        ariaLabel={`Invite to ${groupName}`}
       >
-        <span className="truncate font-mono text-sm text-text">
-          {displayPath}
-        </span>
-        {copied ? (
-          <CheckIcon className="h-4 w-4 shrink-0 text-accent" />
-        ) : (
-          <ClipboardIcon className="h-4 w-4 shrink-0 text-t2" />
-        )}
-      </button>
+        <div className="pb-2">
+          <h3 className="mb-1 font-condensed text-xl font-bold uppercase">
+            Invite link
+          </h3>
+          <p className="mb-3 text-xs leading-relaxed text-t3">
+            Anyone with this link can join {groupName}.
+          </p>
 
-      <div className="mt-3 flex gap-2">
-        <Button size="sm" variant="ghost" fullWidth onClick={copy}>
-          {copied ? (
-            <>
-              <CheckIcon className="h-4 w-4" /> Copied
-            </>
-          ) : (
-            <>
-              <ClipboardIcon className="h-4 w-4" /> Copy link
-            </>
-          )}
-        </Button>
-        <Button size="sm" fullWidth onClick={share}>
-          <ShareIcon className="h-4 w-4" />
-          Share
-        </Button>
-      </div>
+          <button
+            onClick={copy}
+            title="Tap to copy"
+            className="flex w-full items-center justify-between gap-3 rounded-xl bg-s3 px-3 py-2.5 text-left"
+          >
+            <span className="truncate font-mono text-sm text-text">
+              {displayPath}
+            </span>
+            {copied ? (
+              <CheckIcon className="h-4 w-4 shrink-0 text-accent" />
+            ) : (
+              <ClipboardIcon className="h-4 w-4 shrink-0 text-t2" />
+            )}
+          </button>
 
-      <p className="mt-2.5 text-xs leading-relaxed text-t3">
-        Anyone with this link can join {groupName}.
-      </p>
-    </section>
+          <div className="mt-3 flex gap-2">
+            <Button size="sm" variant="ghost" fullWidth onClick={copy}>
+              {copied ? (
+                <>
+                  <CheckIcon className="h-4 w-4" /> Copied
+                </>
+              ) : (
+                <>
+                  <ClipboardIcon className="h-4 w-4" /> Copy link
+                </>
+              )}
+            </Button>
+            <Button size="sm" fullWidth onClick={share}>
+              <ShareIcon className="h-4 w-4" />
+              Share
+            </Button>
+          </div>
+        </div>
+      </BottomSheet>
+    </>
   );
 }
