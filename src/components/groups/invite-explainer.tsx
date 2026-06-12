@@ -21,8 +21,7 @@ export function InviteExplainer() {
         <span className="font-semibold text-text">WC Predictor</span> is a free
         game for the <span className="text-accent">FIFA World Cup 2026</span>.
         Predict the result of every match, make your tournament award picks, and
-        climb the leaderboard against your friends. The sharper your calls, the
-        more points you earn.
+        climb the leaderboard against your friends.
       </p>
 
       {/* Two ways to predict */}
@@ -54,15 +53,15 @@ export function InviteExplainer() {
           <PointsRow label="Score — right winner, wrong score" value="2 pts" />
           <PointsRow label="Wrong prediction" value="0 pts" muted last />
         </div>
-        <p className="px-1 text-xs leading-relaxed text-t3">
+        <p className="px-1 text-sm text-white leading-relaxed text-t3">
           Points scale up in the knockout rounds — a Round-of-16 call is worth ×2,
           and the Final is worth ×5. Scores are judged on the 90-minute result
-          (extra time and penalties don&apos;t count).
+          <b>(extra time and penalties don&apos;t count)</b>.
         </p>
       </div>
 
       {/* Feature trio */}
-      <div className="space-y-3">
+      {/* <div className="space-y-3">
         <FeatureRow
           icon={<TrophyIcon className="h-5 w-5" />}
           title="Award picks"
@@ -78,7 +77,7 @@ export function InviteExplainer() {
           title="Jump in anytime"
           desc="Join whenever — even mid-tournament — and predict any match that hasn't kicked off yet."
         />
-      </div>
+      </div> */}
 
       {/* Fair-play note */}
       <div className="flex items-start gap-3 rounded-2xl border border-border-s bg-s2 p-4">
@@ -129,9 +128,7 @@ function ModeCard({
     <div className="rounded-2xl border border-border-s bg-surface p-4">
       <div className="flex items-center gap-2">
         <span
-          className={`grid h-9 w-9 place-items-center rounded-xl ${
-            gold ? "bg-gold-dim text-gold" : "bg-accent-dim text-accent"
-          }`}
+          className={`grid h-9 w-9 place-items-center rounded-xl`}
         >
           {icon}
         </span>

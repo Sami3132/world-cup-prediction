@@ -109,7 +109,7 @@ export default async function InviteLandingPage({
 
         {!user && (
           <p className="mt-4 text-xs text-t3">
-            No account yet? Signing in creates one — it&apos;s free.
+            No account yet? Signing in creates one
           </p>
         )}
       </div>
@@ -120,9 +120,9 @@ export default async function InviteLandingPage({
       {/* Secondary join so they don't have to scroll back up */}
       <div className="mt-10">
         <JoinGroupButton code={code} isAuthed={!!user} loginHref={loginHref} />
-        <p className="mt-3 text-center text-xs text-t3">
+        {/* <p className="mt-3 text-center text-xs text-t3">
           Joining {group.name} · free, no app to download.
-        </p>
+        </p> */}
       </div>
     </main>
   );

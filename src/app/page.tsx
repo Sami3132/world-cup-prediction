@@ -134,7 +134,7 @@ function Hero() {
 
       <div className="mt-6 space-y-2.5">
         <Button fullWidth onClick={() => router.push("/home")}>
-          Get started — it&apos;s free
+          Get started
         </Button>
         <Button fullWidth variant="ghost" onClick={() => router.push("/home")}>
           I already have an account
