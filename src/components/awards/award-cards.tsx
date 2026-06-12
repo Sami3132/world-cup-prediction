@@ -133,9 +133,13 @@ export function CountryAwardCard({
             <span className="flex items-center gap-2">
               {value ? (
                 <>
-                  <span className="grid h-6 w-8 place-items-center rounded bg-s2 font-condensed text-[11px] font-bold text-text">
-                    {value}
-                  </span>
+                  <FlagImage
+                    src={getCountryFlagSrc(value) ?? ""}
+                    code={value}
+                    name={getCountryName(value)}
+                    size={24}
+                    className="shrink-0 rounded"
+                  />
                   <span className="text-sm text-text">{getCountryName(value)}</span>
                 </>
               ) : (
@@ -173,9 +177,13 @@ export function CountryAwardCard({
                       : "border-border bg-surface text-t2 hover:bg-s2"
                   }`}
                 >
-                  <span className="grid h-6 w-8 shrink-0 place-items-center rounded bg-s3 text-[10px] font-bold text-text">
-                    {c.code}
-                  </span>
+                  <FlagImage
+                    src={getCountryFlagSrc(c.code) ?? ""}
+                    code={c.code}
+                    name={getCountryName(c.code)}
+                    size={24}
+                    className="shrink-0 rounded"
+                  />
                   <span className="truncate">{getCountryName(c.code)}</span>
                 </button>
               ))}

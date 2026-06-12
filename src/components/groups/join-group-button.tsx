@@ -45,6 +45,9 @@ export function JoinGroupButton({
         return;
       }
       router.replace(`/groups/${json.slug}`);
+      // If already on the group page (joining from its detail view), replace to
+      // the same path is a no-op — refresh to re-render the RSC as a member.
+      router.refresh();
     } catch {
       setError("Network error — try again");
       setLoading(false);

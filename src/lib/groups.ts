@@ -38,6 +38,8 @@ export interface GroupMemberLite {
 export interface GroupDetail extends GroupSummary {
   inviteCode: string;
   adminId: string;
+  /** Whether the viewer is a member (false for non-members viewing a public group). */
+  isMember: boolean;
   members: GroupMemberLite[];
 }
 
@@ -193,6 +195,7 @@ export async function getGroupForViewer(
     ...toSummary(group, members.length, userId),
     inviteCode: group.invite_code,
     adminId: group.admin_id,
+    isMember: member,
     members,
   };
 }

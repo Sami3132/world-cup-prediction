@@ -6,6 +6,7 @@ import { PageContainer } from "@/components/layout/page-container";
 import { Badge } from "@/components/ui/badge";
 import { InviteShareCard } from "@/components/groups/invite-share-card";
 import { LeaveGroupButton } from "@/components/groups/leave-group-button";
+import { JoinGroupButton } from "@/components/groups/join-group-button";
 import { LeaderboardView } from "@/components/leaderboard/leaderboard-view";
 import { getCurrentUser } from "@/lib/auth";
 import { getGroupForViewer } from "@/lib/groups";
@@ -68,11 +69,13 @@ export default async function GroupDetailPage({
         </header>
 
         {/* The invite surface — only members can read the code (enforced server-side). */}
-        <InviteShareCard
-          groupName={group.name}
-          inviteUrl={inviteUrl}
-          displayPath={displayPath}
-        />
+        {group.isMember && (
+          <InviteShareCard
+            groupName={group.name}
+            inviteUrl={inviteUrl}
+            displayPath={displayPath}
+          />
+        )}
 
         <section>
           <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-t3">
@@ -86,8 +89,16 @@ export default async function GroupDetailPage({
           />
         </section>
 
-        {!group.isAdmin && (
-          <LeaveGroupButton slug={group.slug} groupName={group.name} />
+        {!group.isMember ? (
+          <JoinGroupButton
+            code={group.inviteCode}
+            isAuthed
+            loginHref="/login"
+          />
+        ) : (
+          !group.isAdmin && (
+            <LeaveGroupButton slug={group.slug} groupName={group.name} />
+          )
         )}
       </PageContainer>
     </>
