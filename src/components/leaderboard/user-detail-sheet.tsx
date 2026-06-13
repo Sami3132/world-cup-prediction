@@ -69,7 +69,7 @@ function PredictionRow({ p }: { p: UserPredictionDetail }) {
         </div>
         <div className="flex items-center gap-2 text-sm">
           <FlagImage
-            src={p.homeFlag}
+            src={p.homeFlag || (getCountryFlagSrc(p.homeCode) ?? "")}
             code={p.homeCode}
             name={p.homeTeam}
             size={18}
@@ -80,7 +80,7 @@ function PredictionRow({ p }: { p: UserPredictionDetail }) {
           </span>
           <span className="font-medium text-text">{p.awayCode}</span>
           <FlagImage
-            src={p.awayFlag}
+            src={p.awayFlag || (getCountryFlagSrc(p.awayCode) ?? "")}
             code={p.awayCode}
             name={p.awayTeam}
             size={18}
@@ -225,11 +225,11 @@ export function UserDetailSheet({
                           {a.label}
                         </div>
                         <div className="mt-0.5 flex items-center gap-1.5 text-sm font-medium text-text">
-                          {a.kind === "country" && (
+                          {a.flagCode && (
                             <FlagImage
-                              src={getCountryFlagSrc(a.value) ?? ""}
-                              code={a.value}
-                              name={getCountryName(a.value)}
+                              src={getCountryFlagSrc(a.flagCode) ?? ""}
+                              code={a.flagCode}
+                              name={getCountryName(a.flagCode)}
                               size={18}
                             />
                           )}

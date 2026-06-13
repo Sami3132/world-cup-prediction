@@ -1,12 +1,12 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ChevronRightIcon, TrophyIcon } from "@heroicons/react/24/outline";
 import { TopBar } from "@/components/layout/top-bar";
 import { PageContainer } from "@/components/layout/page-container";
 import { NextMatchCard } from "@/components/home/next-match-card";
+import { AwardsCard } from "@/components/home/awards-card";
 import { getCurrentUser } from "@/lib/auth";
 import { getPredictFeed, type FeedMatch } from "@/lib/matches";
 import { getLeaderboard } from "@/lib/leaderboard-read";
+import { getAwards } from "@/lib/awards";
 import { scoreLine } from "@/lib/utils";
 
 function pts(n: number): string {
@@ -17,9 +17,10 @@ export default async function HomePage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const [feed, board] = await Promise.all([
+  const [feed, board, awards] = await Promise.all([
     getPredictFeed(),
     getLeaderboard({ viewerUserId: user.id, limit: 1 }),
+    getAwards(),
   ]);
 
   const now = Date.now();
@@ -75,6 +76,14 @@ export default async function HomePage() {
           )}
         </section>
 
+        {/* Awards */}
+        <section>
+          <h2 className="mb-2 text-xs font-bold uppercase tracking-widest text-t3">
+            Awards
+          </h2>
+          <AwardsCard picked={Object.keys(awards.picks)} locked={awards.locked} />
+        </section>
+
         {/* Recent results */}
         {recent.length > 0 && (
           <section>
@@ -88,30 +97,6 @@ export default async function HomePage() {
             </div>
           </section>
         )}
-
-        {/* Awards nudge */}
-        <section>
-          <h2 className="mb-2 text-xs font-bold uppercase tracking-widest text-t3">
-            Awards
-          </h2>
-          <Link
-            href="/predict/awards"
-            className="flex items-center gap-3 rounded-2xl border border-border-s bg-surface p-4 transition-colors hover:bg-s2"
-          >
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gold-dim text-gold">
-              <TrophyIcon className="h-5 w-5" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-text">
-                Make your award picks
-              </span>
-              <span className="block text-xs text-t2">
-                Winner, golden boot and more — lock before the Round of 16 ends.
-              </span>
-            </span>
-            <ChevronRightIcon className="h-5 w-5 shrink-0 text-t3" />
-          </Link>
-        </section>
       </PageContainer>
     </>
   );

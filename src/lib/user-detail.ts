@@ -2,6 +2,7 @@ import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { getProfileStats, type ProfileStats } from "./profile";
 import { AWARD_DEFS } from "./awards";
+import { getPlayerCountryCode } from "./players";
 import type {
   AwardType,
   MatchStatus,
@@ -45,6 +46,11 @@ export interface UserAwardPick {
   points: number;
   kind: "country" | "player";
   value: string;
+  /**
+   * FIFA country code for the flag: the pick itself for the winner award, or the
+   * player's national team for player awards. null if it can't be resolved.
+   */
+  flagCode: string | null;
 }
 
 /** Everything shown when you tap a user on a leaderboard. */
@@ -155,6 +161,8 @@ export async function getUserDetail(
       points: def.points,
       kind: def.kind,
       value,
+      flagCode:
+        def.kind === "country" ? value : getPlayerCountryCode(value),
     });
   }
 

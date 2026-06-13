@@ -44,3 +44,12 @@ const PLAYER_NAMES = new Set(WC_2026_PLAYERS.map((p) => p.name));
 export function isValidPlayerName(name: string): boolean {
   return PLAYER_NAMES.has(name.trim());
 }
+
+const COUNTRY_BY_PLAYER = new Map(
+  WC_2026_PLAYERS.map((p) => [p.name, p.code]),
+);
+
+/** FIFA country code for a squad player, or null if the name isn't recognised. */
+export function getPlayerCountryCode(name: string): string | null {
+  return COUNTRY_BY_PLAYER.get(name.trim()) ?? null;
+}
