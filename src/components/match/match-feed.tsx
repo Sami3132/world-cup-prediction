@@ -1,10 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CalendarDaysIcon } from "@heroicons/react/24/outline";
+import {
+  CalendarDaysIcon,
+  ClipboardDocumentCheckIcon,
+  ChevronRightIcon,
+} from "@heroicons/react/24/outline";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MatchCard } from "./match-card";
 import { MatchPredictionSheet } from "./match-prediction-sheet";
+import { ResultsSheet } from "./results-sheet";
 import {
   StageFilter,
   matchesStageFilter,
@@ -27,9 +32,30 @@ export function MatchFeed({ initialMatches }: MatchFeedProps) {
   const [filter, setFilter] = useState<StageFilterKey>("all");
   const [selected, setSelected] = useState<FeedMatch | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [resultsOpen, setResultsOpen] = useState(false);
+
+  // Finished matches live in the Results sheet; the feed keeps only what's still
+  // relevant (upcoming + live), so it stops growing endlessly as games settle.
+  const finished = useMemo<FeedMatch[]>(
+    () =>
+      matches
+        .filter(
+          (m) =>
+            m.status === "finished" && matchesStageFilter(filter, m.stage),
+        )
+        .sort(
+          (a, b) =>
+            new Date(b.kickoffUtc).getTime() -
+            new Date(a.kickoffUtc).getTime(),
+        ),
+    [matches, filter],
+  );
 
   const days = useMemo<DayGroup[]>(() => {
-    const filtered = matches.filter((m) => matchesStageFilter(filter, m.stage));
+    const filtered = matches.filter(
+      (m) =>
+        m.status !== "finished" && matchesStageFilter(filter, m.stage),
+    );
     const groups: DayGroup[] = [];
     for (const m of filtered) {
       const label = formatKickoffDate(m.kickoffUtc);
@@ -67,9 +93,32 @@ export function MatchFeed({ initialMatches }: MatchFeedProps) {
         <StageFilter value={filter} onChange={setFilter} />
       </div>
 
+      {finished.length > 0 && (
+        <button
+          onClick={() => setResultsOpen(true)}
+          className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-border-s bg-surface p-3.5 text-left transition-colors hover:bg-s2 active:scale-[0.99]"
+        >
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent-dim text-accent">
+            <ClipboardDocumentCheckIcon className="h-5 w-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-text">
+              Results
+            </span>
+            <span className="block text-xs text-t2">
+              {finished.length} match{finished.length === 1 ? "" : "es"} played
+              — tap to view
+            </span>
+          </span>
+          <ChevronRightIcon className="h-5 w-5 shrink-0 text-t3" />
+        </button>
+      )}
+
       {days.length === 0 ? (
         <p className="py-12 text-center text-sm text-t2">
-          No matches in this stage.
+          {finished.length > 0
+            ? "No upcoming matches in this stage — see Results above."
+            : "No matches in this stage."}
         </p>
       ) : (
         <div className="space-y-6 pb-4">
@@ -93,6 +142,12 @@ export function MatchFeed({ initialMatches }: MatchFeedProps) {
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}
         onSaved={handleSaved}
+      />
+
+      <ResultsSheet
+        open={resultsOpen}
+        onClose={() => setResultsOpen(false)}
+        matches={finished}
       />
     </>
   );

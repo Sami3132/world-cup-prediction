@@ -1,6 +1,6 @@
 "use client";
 
-import { PencilSquareIcon } from "@heroicons/react/24/outline";
+import { PencilSquareIcon, LockClosedIcon } from "@heroicons/react/24/outline";
 import { Badge, LiveDot } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
 import { FlagImage } from "@/components/ui/flag-image";
@@ -16,6 +16,19 @@ interface MatchCardProps {
 /** Trim a one-decimal points value: 4.5 → "4.5", 20.0 → "20". */
 function pts(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
+
+/** The user's pick in words: "Brazil win" / "Draw" / "2–1". */
+function predictionLabel(
+  match: FeedMatch,
+  p: NonNullable<FeedMatch["prediction"]>,
+): string {
+  if (p.mode === "quick") {
+    if (p.predictedResult === "draw") return "Draw";
+    if (p.predictedResult === "home") return `${match.homeTeam} win`;
+    return `${match.awayTeam} win`;
+  }
+  return `${p.predictedHome}–${p.predictedAway}`;
 }
 
 export function MatchCard({ match, onPredict }: MatchCardProps) {
@@ -175,7 +188,22 @@ function CardFooter({
 
   // States 1–3 — upcoming
   if (!predictable) {
-    return <p className="text-center text-xs text-t3">Locked</p>;
+    // Locked (kickoff passed) — surface the user's pick if they made one.
+    if (match.prediction) {
+      return (
+        <span className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-s2/60 text-sm font-semibold text-t2">
+          <LockClosedIcon className="h-4 w-4 text-t3" />
+          {predictionLabel(match, match.prediction)}
+          <span className="text-t3">· locked</span>
+        </span>
+      );
+    }
+    return (
+      <p className="flex items-center justify-center gap-1.5 text-xs text-t3">
+        <LockClosedIcon className="h-3.5 w-3.5" />
+        Locked · no prediction
+      </p>
+    );
   }
 
   const p = match.prediction;
@@ -189,19 +217,10 @@ function CardFooter({
   }
 
   // States 2 & 3 — show the pick, editable
-  const label =
-    p.mode === "quick"
-      ? p.predictedResult === "draw"
-        ? "Draw"
-        : p.predictedResult === "home"
-          ? `${match.homeTeam} win`
-          : `${match.awayTeam} win`
-      : `${p.predictedHome}–${p.predictedAway}`;
-
   return (
     <span className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border-s bg-s2 text-sm font-semibold text-text">
       <PencilSquareIcon className="h-4 w-4 text-t2" />
-      {label}
+      {predictionLabel(match, p)}
       <span className="text-t3">· edit</span>
     </span>
   );
