@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { FlagImage } from "@/components/ui/flag-image";
 import { Button } from "@/components/ui/button";
+import { UserDetailSheet } from "@/components/leaderboard/user-detail-sheet";
 import { getCountryFlagSrc } from "@/lib/countries";
 import type {
   LeaderboardRow,
@@ -40,6 +41,7 @@ export function LeaderboardView({
   const [viewer, setViewer] = useState(initialViewer);
   const [total, setTotal] = useState(totalCount);
   const [loading, setLoading] = useState(false);
+  const [selected, setSelected] = useState<LeaderboardRow | null>(null);
 
   async function load(nextStage: LeaderboardStage, offset: number) {
     setLoading(true);
@@ -110,33 +112,38 @@ export function LeaderboardView({
       {/* List */}
       <ul className="mt-4 divide-y divide-border overflow-hidden rounded-2xl border border-border-s bg-surface">
         {rows.map((r) => (
-          <li
-            key={r.userId}
-            className={`flex items-center gap-3 px-3 py-2.5 ${
-              r.isViewer ? "bg-accent-dim/40" : ""
-            }`}
-          >
-            <span className="w-8 shrink-0 text-center font-condensed text-lg font-bold tabular-nums text-t2">
-              {r.rank}
-            </span>
-            <FlagImage
-              src={getCountryFlagSrc(r.favoriteCountry) ?? ""}
-              code={r.favoriteCountry}
-              name={r.favoriteCountry}
-              size={22}
-            />
-            <span className="min-w-0 flex-1 truncate">
-              <span className="block truncate text-sm font-medium text-text">
-                @{r.username}
-                {r.isViewer && <span className="ml-1 text-xs text-accent">you</span>}
+          <li key={r.userId}>
+            <button
+              type="button"
+              onClick={() => setSelected(r)}
+              className={`flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-s2 active:bg-s3 ${
+                r.isViewer ? "bg-accent-dim/40" : ""
+              }`}
+            >
+              <span className="w-8 shrink-0 text-center font-condensed text-lg font-bold tabular-nums text-t2">
+                {r.rank}
               </span>
-              <span className="block text-xs text-t2">
-                {r.predictionsMade} predicted · {r.exactScores} exact
+              <FlagImage
+                src={getCountryFlagSrc(r.favoriteCountry) ?? ""}
+                code={r.favoriteCountry}
+                name={r.favoriteCountry}
+                size={22}
+              />
+              <span className="min-w-0 flex-1 truncate">
+                <span className="block truncate text-sm font-medium text-text">
+                  @{r.username}
+                  {r.isViewer && (
+                    <span className="ml-1 text-xs text-accent">you</span>
+                  )}
+                </span>
+                <span className="block text-xs text-t2">
+                  {r.predictionsMade} predicted · {r.exactScores} exact
+                </span>
               </span>
-            </span>
-            <span className="shrink-0 font-condensed text-lg font-bold tabular-nums text-accent">
-              {r.totalPoints}
-            </span>
+              <span className="shrink-0 font-condensed text-lg font-bold tabular-nums text-accent">
+                {r.totalPoints}
+              </span>
+            </button>
           </li>
         ))}
       </ul>
@@ -153,6 +160,13 @@ export function LeaderboardView({
           </Button>
         </div>
       )}
+
+      <UserDetailSheet
+        userId={selected?.userId ?? null}
+        username={selected?.username}
+        favoriteCountry={selected?.favoriteCountry}
+        onClose={() => setSelected(null)}
+      />
     </>
   );
 }

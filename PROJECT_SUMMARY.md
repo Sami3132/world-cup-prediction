@@ -5,7 +5,7 @@
 > [`worldcup-predictor-spec.md`](./worldcup-predictor-spec.md); this file tracks **status, plan,
 > decisions, and process**. Keep it updated as the build progresses.
 >
-> Last updated: **2026-06-12**
+> Last updated: **2026-06-13**
 
 ---
 
@@ -37,7 +37,7 @@ picks, join friend groups, and compete on global + group leaderboards. Dark, fun
 | Auth + onboarding | ✅ Code done | Google OAuth + email magic link `/login`, `auth/callback` (code→session), `auth/signout`, two-step `/onboarding` (debounced username check + country picker), `middleware.ts` route guards, `(app)` layout enforces onboarding, `lib/auth.ts` helpers. **Needs live Supabase to exercise end-to-end** |
 | UI primitives + app shell | ✅ Done | `components/ui/*` (button, input, badge, spinner, bottom-sheet, flag-image, empty-state) + `components/layout/*` (bottom-nav, top-bar, page-container) + Providers |
 | App pages (home/predict/leaderboard/groups/profile) | ✅ Built | `/home`, `/predict` (+awards), `/leaderboard`, `/groups`, `/profile` all built. Public profile `/profile/[username]` still TBD |
-| API routes | 🟡 Started | onboarding, username-available, groups(+slug/members/leave/join/invite-code), predictions, leaderboard, **awards**, admin/matches/[id]/result. Users routes TBD |
+| API routes | 🟡 Started | onboarding, username-available, groups(+slug/members/leave/join/invite-code/leaderboard), predictions, leaderboard, **awards**, **users/[id] (leaderboard tap-through detail)**, admin/matches/[id]/result. |
 | Awards | ✅ Code done | `/predict/awards` — 5 cards (winner picker + 4 player text), auto-save, locks when all R16 finished. `POST /api/awards`. Settle/scoring of awards is manual/TBD |
 | Profile | ✅ Built | `/profile` — identity, real stats (points/predictions/exact/correct/rank), joined date, admin "Enter Results" button (admins only), sign out |
 | Predict / prediction loop | ✅ Code done | `/predict` feed (8 match-card states), stage filter chips, **prediction bottom sheet** (Quick W/D/L + Score 0–20, live point estimate via `pointTiers`, mode pref in Zustand), `POST /api/predictions` upsert with server-side kickoff lock. Loaded with the **real WC 2026 group stage (72 matches)**. Awards tab is a stub. Realtime live scores still TBD (no live API) |
@@ -203,6 +203,19 @@ handlers, the remaining `components/{match,leaderboard,groups,awards,profile,onb
 
 ## 8. Build log (newest first)
 
+- **2026-06-13** — **Tap a leaderboard row → user detail sheet.** Both boards (global +
+  group) share `LeaderboardView`, so one change covers both: rows are now buttons that open a
+  `BottomSheet` (`components/leaderboard/user-detail-sheet.tsx`) showing that user's header
+  (flag + @username + country), a 5-up **stat summary** (points / rank / predicted / exact /
+  correct), their **award picks** (always public — winner shows flag+name, player awards show
+  text), and their **predictions on matches that have kicked off** (spoiler control: picks on
+  still-upcoming matches are hidden so they can't be copied). Data layer `src/lib/user-detail.ts`
+  (`getUserDetail` — admin client, reuses `getProfileStats`, filters predictions by
+  `kickoff_utc <= now`, newest first) behind `GET /api/users/[id]` (auth-gated). Each prediction
+  row shows the actual scoreline (90-min for finished, live score for in-play), the user's pick
+  (Quick/Score) and a tier-coloured points badge (exact = green, right outcome = gold, live = red
+  minute, unsettled = "calculating…"). `tsc` + `build` green. *(Product decisions: locked-matches-
+  only spoiler rule, bottom sheet over the board, awards always shown, stat summary.)*
 - **2026-06-12** — **Invite landing now explains the game.** Added `components/groups/invite-explainer.tsx`
   — a styled, server-rendered "How it works" section on the public `/g/[code]` page so a first-time
   visitor understands the app without the inviter explaining it (the pitch, Quick vs Score, the points
