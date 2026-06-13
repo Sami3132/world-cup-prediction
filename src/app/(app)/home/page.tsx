@@ -3,11 +3,13 @@ import { TopBar } from "@/components/layout/top-bar";
 import { PageContainer } from "@/components/layout/page-container";
 import { NextMatchCard } from "@/components/home/next-match-card";
 import { AwardsCard } from "@/components/home/awards-card";
+import { FlagImage } from "@/components/ui/flag-image";
 import { getCurrentUser } from "@/lib/auth";
 import { getPredictFeed, type FeedMatch } from "@/lib/matches";
 import { getLeaderboard } from "@/lib/leaderboard-read";
 import { getAwards } from "@/lib/awards";
-import { scoreLine } from "@/lib/utils";
+import { getCountryFlagSrc } from "@/lib/countries";
+import { stageLabel } from "@/lib/utils";
 
 function pts(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
@@ -104,8 +106,8 @@ export default async function HomePage() {
 
 function RecentResult({ match }: { match: FeedMatch }) {
   const p = match.prediction!;
-  const h = match.homeScore ?? match.homeScore90 ?? 0;
-  const a = match.awayScore ?? match.awayScore90 ?? 0;
+  const h = match.homeScore90 ?? match.homeScore ?? 0;
+  const a = match.awayScore90 ?? match.awayScore ?? 0;
   const earned = p.pointsEarned ?? 0;
 
   const label = p.scoreExact
@@ -119,19 +121,57 @@ function RecentResult({ match }: { match: FeedMatch }) {
       ? "text-gold"
       : "text-t3";
 
+  // What the user predicted, in words.
+  const pick =
+    p.mode === "score"
+      ? `${p.predictedHome}–${p.predictedAway}`
+      : p.predictedResult === "home"
+        ? `${match.homeCode} win`
+        : p.predictedResult === "away"
+          ? `${match.awayCode} win`
+          : "Draw";
+
   return (
     <div className="rounded-2xl border border-border-s bg-surface p-4">
-      <div className="flex items-center justify-between">
-        <span className="font-condensed text-base font-bold tabular-nums">
-          {scoreLine(match.homeCode, h, a, match.awayCode)}
-        </span>
+      {/* Result */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <FlagImage
+            src={match.homeFlag || (getCountryFlagSrc(match.homeCode) ?? "")}
+            code={match.homeCode}
+            name={match.homeTeam}
+            size={20}
+          />
+          <span className="text-sm font-medium text-text">{match.homeCode}</span>
+          <span className="font-condensed text-lg font-bold tabular-nums text-text">
+            {h}–{a}
+          </span>
+          <span className="text-sm font-medium text-text">{match.awayCode}</span>
+          <FlagImage
+            src={match.awayFlag || (getCountryFlagSrc(match.awayCode) ?? "")}
+            code={match.awayCode}
+            name={match.awayTeam}
+            size={20}
+          />
+        </div>
         <span
-          className={`font-condensed text-base font-bold ${earned > 0 ? "text-accent" : "text-t3"}`}
+          className={`shrink-0 font-condensed text-base font-bold tabular-nums ${earned > 0 ? "text-accent" : "text-t3"}`}
         >
-          {earned > 0 ? `+${pts(earned)} pts` : "0 pts"}
+          {earned > 0 ? `+${pts(earned)}` : "0"} pts
         </span>
       </div>
-      <p className={`mt-0.5 text-xs font-medium ${labelColor}`}>{label}</p>
+
+      {/* Your prediction + outcome */}
+      <div className="mt-2 flex items-center justify-between gap-2 border-t border-border pt-2 text-xs">
+        <span className="min-w-0 truncate text-t2">
+          {stageLabel(match.stage, match.groupLabel)} · You picked{" "}
+          <span className="font-medium text-text">{pick}</span>
+          <span className="ml-1 text-t3">
+            ({p.mode === "score" ? "Score" : "Quick"})
+          </span>
+        </span>
+        <span className={`shrink-0 font-medium ${labelColor}`}>{label}</span>
+      </div>
     </div>
   );
 }
