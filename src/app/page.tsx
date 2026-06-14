@@ -8,22 +8,6 @@ import { Badge, LiveDot } from "@/components/ui/badge";
 import { FlagImage } from "@/components/ui/flag-image";
 import { getCountryFlagSrc } from "@/lib/countries";
 
-/* World Cup 2026 opening match (approx). Drives the live countdown. */
-const KICKOFF = new Date("2026-06-11T19:00:00Z");
-
-type Remaining = { days: number; hours: number; mins: number; secs: number };
-
-function getRemaining(): Remaining {
-  const diff = Math.max(0, KICKOFF.getTime() - Date.now());
-  const s = Math.floor(diff / 1000);
-  return {
-    days: Math.floor(s / 86400),
-    hours: Math.floor((s % 86400) / 3600),
-    mins: Math.floor((s % 3600) / 60),
-    secs: s % 60,
-  };
-}
-
 export default function Home() {
   return (
     <div className="min-h-dvh">
@@ -80,21 +64,9 @@ function LogoMark() {
 /* ───────────────────────── Hero ───────────────────────── */
 function Hero() {
   const router = useRouter();
-  const [t, setT] = useState<Remaining | null>(null);
-
-  useEffect(() => {
-    setT(getRemaining());
-    const id = setInterval(() => setT(getRemaining()), 1000);
-    return () => clearInterval(id);
-  }, []);
 
   return (
     <section className="pt-10">
-      {/* <Badge variant="gold">
-        <span className="h-1.5 w-1.5 rounded-full bg-gold" />
-        Kicks off June 2026
-      </Badge> */}
-
       <h1 className="mt-4 font-condensed text-[52px] font-extrabold uppercase leading-[0.92] tracking-tight text-balance">
         Predict the
         <br />
@@ -110,27 +82,16 @@ function Hero() {
         all on the leaderboard.
       </p>
 
-      <div className="mt-6 grid grid-cols-4 gap-2">
-        {(
-          [
-            ["Days", t?.days],
-            ["Hrs", t?.hours],
-            ["Min", t?.mins],
-            ["Sec", t?.secs],
-          ] as const
-        ).map(([label, value]) => (
-          <div
-            key={label}
-            className="rounded-2xl border border-border bg-surface px-2 py-3 text-center shadow-soft"
-          >
-            <div className="font-score text-3xl font-extrabold tabular-nums text-gold">
-              {value === undefined ? "--" : String(value).padStart(2, "0")}
-            </div>
-            <div className="mt-0.5 text-[10px] font-bold uppercase tracking-widest text-t2">
-              {label}
-            </div>
-          </div>
-        ))}
+      {/* Tournament is underway — drop the countdown, rally users in. */}
+      <div className="mt-6 flex items-center gap-2.5">
+        <span className="relative flex h-2.5 w-2.5">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-live opacity-75" />
+          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-live" />
+        </span>
+        <p className="font-condensed text-xl font-extrabold uppercase tracking-tight">
+          <span className="text-live">The World Cup is live</span>
+          <span className="text-t2"> — start predicting</span>
+        </p>
       </div>
 
       <div className="mt-6 space-y-2.5">
