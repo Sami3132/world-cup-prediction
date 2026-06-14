@@ -40,7 +40,7 @@ export const WC_2026_COUNTRIES: Country[] = [
   { code: "IRN", name: "Iran" },
   { code: "IRQ", name: "Iraq" },
   // { code: "ITA", name: "Italy" },
-  { code: "JAP", name: "Japan" },
+  { code: "JPN", name: "Japan" },
   { code: "JOR", name: "Jordan" },
   {code: "KSA", name: "Saudi Arabia" },
   { code: "KOR", name: "South Korea" },

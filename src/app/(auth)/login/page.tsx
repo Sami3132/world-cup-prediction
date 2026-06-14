@@ -48,7 +48,12 @@ export default function LoginPage() {
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo },
+      options: {
+        redirectTo,
+        // Always show Google's account chooser so the user can pick / switch
+        // accounts, instead of silently reusing the active Google session.
+        queryParams: { prompt: "select_account" },
+      },
     });
     if (error) {
       setAuthError(error.message);

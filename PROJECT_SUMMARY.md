@@ -203,6 +203,18 @@ handlers, the remaining `components/{match,leaderboard,groups,awards,profile,onb
 
 ## 8. Build log (newest first)
 
+- **2026-06-14** — **Fixed the half-finished-signup auth trap + landing leaderboard flash.**
+  *Auth trap:* picking a Google account writes a Supabase session cookie immediately (in
+  `auth/callback`), but with no `public.users` profile yet the user is "authenticated-but-not-
+  onboarded." Pressing browser Back doesn't clear that session, so middleware bounced `/login`→
+  `/home`→`/onboarding` forever and onboarding had no sign-out — the only escape was clearing
+  cookies. Fixes: (1) added a **"Wrong account? Sign out"** control on `/onboarding` (posts to
+  `/auth/signout?next=/login`); (2) `/auth/signout` now accepts a safe `?next=/path` redirect
+  (defaults to `/`); (3) Google `signInWithOAuth` now sends `queryParams: { prompt: 'select_account' }`
+  so the account chooser always appears instead of silently reusing the active Google session.
+  *Landing flash:* the `/` "leaderboard peek" initialised state to fake demo rows then swapped in
+  real data on fetch — now it starts in a loading state showing **skeleton rows**, with the demo rows
+  kept only as a fallback for an empty board / failed request. `tsc --noEmit` green.
 - **2026-06-14** — **Fixed slow-feeling page navigation.** Two root causes diagnosed: (1) **no
   `loading.tsx` anywhere** — App Router blocks the screen swap until the server render finishes, so
   tapping a tab left the *old* page on screen (only the thin `TopLoader` moving) until all awaits

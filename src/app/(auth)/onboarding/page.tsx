@@ -204,6 +204,21 @@ export default function OnboardingPage() {
           </div>
         </div>
       )}
+
+      {/* Escape hatch: you're signed in but not onboarded yet. Without this, the
+          app would keep bouncing you here with no way to switch accounts. */}
+      <form
+        action="/auth/signout?next=/login"
+        method="post"
+        className="mt-6 text-center"
+      >
+        <button
+          type="submit"
+          className="text-sm font-medium text-t2 underline-offset-4 hover:text-text hover:underline"
+        >
+          Wrong account? Sign out
+        </button>
+      </form>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Badge, LiveDot } from "@/components/ui/badge";
 import { FlagImage } from "@/components/ui/flag-image";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getCountryFlagSrc } from "@/lib/countries";
 
 export default function Home() {
@@ -223,7 +224,8 @@ type PeekRow = {
   totalPoints: number;
 };
 
-// Shown until the real top 3 load (or if the board is still empty).
+// Fallback shown only if the board is genuinely empty or the request fails —
+// while the real top 3 are loading we show a skeleton, not these.
 const DEMO_PEEK: PeekRow[] = [
   { rank: 1, username: "habtamu", favoriteCountry: "ETH", totalPoints: 2140 },
   { rank: 2, username: "ibrahim_k", favoriteCountry: "MAR", totalPoints: 1980 },
@@ -242,17 +244,21 @@ function fmtPts(n: number): string {
 }
 
 function LeaderboardPeek() {
-  const [rows, setRows] = useState<PeekRow[]>(DEMO_PEEK);
+  // null = still loading (show skeleton, not the demo flash).
+  const [rows, setRows] = useState<PeekRow[] | null>(null);
 
   useEffect(() => {
     let active = true;
     fetch("/api/leaderboard/top?limit=3")
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
-        if (active && json?.rows?.length) setRows(json.rows.slice(0, 3));
+        if (!active) return;
+        const real: PeekRow[] = json?.rows?.slice(0, 3) ?? [];
+        // Real board if it has anyone, otherwise fall back to the demo rows.
+        setRows(real.length ? real : DEMO_PEEK);
       })
       .catch(() => {
-        /* keep the demo rows */
+        if (active) setRows(DEMO_PEEK);
       });
     return () => {
       active = false;
@@ -263,35 +269,49 @@ function LeaderboardPeek() {
     <section className="mt-14">
       <SectionLabel>The board</SectionLabel>
       <div className="overflow-hidden rounded-2xl border border-border bg-surface">
-        {rows.map((r, i) => (
-          <div
-            key={r.username}
-            className={`flex items-center gap-3 px-4 py-3 ${
-              i !== rows.length - 1 ? "border-b border-border" : ""
-            }`}
-          >
-            <span
-              className={`grid h-7 w-7 shrink-0 place-items-center rounded-full font-score text-sm font-extrabold tabular-nums ${
-                MEDAL[r.rank] ?? "text-t2"
-              }`}
-            >
-              {r.rank}
-            </span>
-            <FlagImage
-              src={getCountryFlagSrc(r.favoriteCountry) ?? ""}
-              code={r.favoriteCountry}
-              name={r.favoriteCountry}
-              size={24}
-              className="rounded"
-            />
-            <span className="flex-1 truncate text-sm font-medium">
-              @{r.username}
-            </span>
-            <span className="font-score text-lg font-extrabold tabular-nums text-accent">
-              {fmtPts(r.totalPoints)}
-            </span>
-          </div>
-        ))}
+        {rows === null
+          ? Array.from({ length: 3 }).map((_, i) => (
+              <div
+                key={i}
+                className={`flex items-center gap-3 px-4 py-3 ${
+                  i !== 2 ? "border-b border-border" : ""
+                }`}
+              >
+                <Skeleton className="h-7 w-7 shrink-0 rounded-full" />
+                <Skeleton className="h-6 w-6 shrink-0 rounded" />
+                <Skeleton className="h-4 w-28 max-w-full flex-1" />
+                <Skeleton className="h-5 w-12 shrink-0" />
+              </div>
+            ))
+          : rows.map((r, i) => (
+              <div
+                key={r.username}
+                className={`flex items-center gap-3 px-4 py-3 ${
+                  i !== rows.length - 1 ? "border-b border-border" : ""
+                }`}
+              >
+                <span
+                  className={`grid h-7 w-7 shrink-0 place-items-center rounded-full font-score text-sm font-extrabold tabular-nums ${
+                    MEDAL[r.rank] ?? "text-t2"
+                  }`}
+                >
+                  {r.rank}
+                </span>
+                <FlagImage
+                  src={getCountryFlagSrc(r.favoriteCountry) ?? ""}
+                  code={r.favoriteCountry}
+                  name={r.favoriteCountry}
+                  size={24}
+                  className="rounded"
+                />
+                <span className="flex-1 truncate text-sm font-medium">
+                  @{r.username}
+                </span>
+                <span className="font-score text-lg font-extrabold tabular-nums text-accent">
+                  {fmtPts(r.totalPoints)}
+                </span>
+              </div>
+            ))}
       </div>
     </section>
   );
