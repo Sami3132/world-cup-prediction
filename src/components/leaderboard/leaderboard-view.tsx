@@ -4,7 +4,6 @@ import { useState } from "react";
 import { FlagImage } from "@/components/ui/flag-image";
 import { Button } from "@/components/ui/button";
 import { UserDetailSheet } from "@/components/leaderboard/user-detail-sheet";
-import { Podium } from "@/components/leaderboard/podium";
 import { getCountryFlagSrc } from "@/lib/countries";
 import type {
   LeaderboardRow,
@@ -13,23 +12,11 @@ import type {
 
 const PAGE_SIZE = 50;
 
-// Medal accents for ranks 1–3, used on list rows and the pinned your-rank card
-// (the podium covers the top 3 on full boards; these cover small boards + the
-// viewer card). Static strings so Tailwind generates the classes.
-const MEDAL_TEXT: Record<number, string> = {
-  1: "text-gold",
-  2: "text-silver",
-  3: "text-bronze",
-};
-const MEDAL_ROW: Record<number, string> = {
-  1: "border-l-2 border-gold bg-gold-dim/30",
-  2: "border-l-2 border-silver bg-silver-dim/30",
-  3: "border-l-2 border-bronze bg-bronze-dim/30",
-};
-const MEDAL_CARD: Record<number, string> = {
-  1: "border-gold/50 bg-gold-dim/40",
-  2: "border-silver/50 bg-silver-dim/40",
-  3: "border-bronze/50 bg-bronze-dim/40",
+// Medal circle for the rank number of the top 3: gold → silver → bronze.
+const MEDAL: Record<number, string> = {
+  1: "bg-gold text-bg",
+  2: "bg-silver text-bg",
+  3: "bg-bronze text-bg",
 };
 
 const FILTERS: { key: LeaderboardStage; label: string }[] = [
@@ -87,12 +74,6 @@ export function LeaderboardView({
     load(next, 0);
   }
 
-  // Show the podium only on a full board viewed from the top (rank 1 present).
-  // Small boards (< 3) fall back to medal-styled rows instead.
-  const showPodium = rows.length >= 3 && rows[0]?.rank === 1;
-  const podiumRows = showPodium ? rows.slice(0, 3) : [];
-  const listRows = showPodium ? rows.filter((r) => r.rank > 3) : rows;
-
   return (
     <>
       {/* Filter chips */}
@@ -118,25 +99,14 @@ export function LeaderboardView({
         </div>
       </div>
 
-      {/* Top-3 podium */}
-      {showPodium && <Podium rows={podiumRows} onSelect={setSelected} />}
-
-      {/* Pinned your-rank card — medal-tinted if you're top 3 */}
+      {/* Pinned your-rank card */}
       {viewer && (
-        <div
-          className={`mt-4 rounded-2xl border p-4 ${
-            MEDAL_CARD[viewer.rank] ?? "border-accent/40 bg-accent-dim/40"
-          }`}
-        >
+        <div className="mt-4 rounded-2xl border border-accent/40 bg-accent-dim/40 p-4">
           <div className="flex items-baseline justify-between">
             <span className="text-sm font-semibold text-text">
               You · <span className="font-condensed">#{viewer.rank}</span>
             </span>
-            <span
-              className={`font-condensed text-xl font-bold ${
-                MEDAL_TEXT[viewer.rank] ?? "text-accent"
-              }`}
-            >
+            <span className="font-condensed text-xl font-bold text-accent">
               {viewer.totalPoints} pts
             </span>
           </div>
@@ -148,24 +118,26 @@ export function LeaderboardView({
 
       {/* List */}
       <ul className="mt-4 divide-y divide-border overflow-hidden rounded-2xl border border-border-s bg-surface">
-        {listRows.map((r) => (
+        {rows.map((r) => (
           <li key={r.userId}>
             <button
               type="button"
               onClick={() => setSelected(r)}
               className={`flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-s2 active:bg-s3 ${
-                r.isViewer
-                  ? "bg-accent-dim/40"
-                  : MEDAL_ROW[r.rank] ?? ""
+                r.isViewer ? "bg-accent-dim/40" : ""
               }`}
             >
-              <span
-                className={`w-8 shrink-0 text-center font-condensed text-lg font-bold tabular-nums ${
-                  MEDAL_TEXT[r.rank] ?? "text-t2"
-                }`}
-              >
-                {r.rank}
-              </span>
+              {MEDAL[r.rank] ? (
+                <span
+                  className={`grid h-7 w-7 shrink-0 place-items-center rounded-full font-condensed text-sm font-bold tabular-nums ${MEDAL[r.rank]}`}
+                >
+                  {r.rank}
+                </span>
+              ) : (
+                <span className="grid h-7 w-7 shrink-0 place-items-center font-condensed text-lg font-bold tabular-nums text-t2">
+                  {r.rank}
+                </span>
+              )}
               <FlagImage
                 src={getCountryFlagSrc(r.favoriteCountry) ?? ""}
                 code={r.favoriteCountry}

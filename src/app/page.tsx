@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Badge, LiveDot } from "@/components/ui/badge";
 import { FlagImage } from "@/components/ui/flag-image";
+import { getCountryFlagSrc } from "@/lib/countries";
 
 /* World Cup 2026 opening match (approx). Drives the live countdown. */
 const KICKOFF = new Date("2026-06-11T19:00:00Z");
@@ -253,41 +254,80 @@ function HowItWorks() {
 }
 
 /* ─────────────────── Leaderboard peek ─────────────────── */
+
+type PeekRow = {
+  rank: number;
+  username: string;
+  favoriteCountry: string;
+  totalPoints: number;
+};
+
+// Shown until the real top 3 load (or if the board is still empty).
+const DEMO_PEEK: PeekRow[] = [
+  { rank: 1, username: "habtamu", favoriteCountry: "ETH", totalPoints: 2140 },
+  { rank: 2, username: "ibrahim_k", favoriteCountry: "MAR", totalPoints: 1980 },
+  { rank: 3, username: "abebe_wc", favoriteCountry: "BRA", totalPoints: 1755 },
+];
+
+// Medal circle for the rank number: gold → silver → bronze.
+const MEDAL: Record<number, string> = {
+  1: "bg-gold text-bg",
+  2: "bg-silver text-bg",
+  3: "bg-bronze text-bg",
+};
+
+function fmtPts(n: number): string {
+  return n.toLocaleString("en-US", { maximumFractionDigits: 1 });
+}
+
 function LeaderboardPeek() {
-  const rows = [
-    [1, "habtamu", "2,140", true],
-    [2, "ibrahim_k", "1,980", false],
-    [3, "abebe_wc", "1,755", false],
-  ] as const;
+  const [rows, setRows] = useState<PeekRow[]>(DEMO_PEEK);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/leaderboard/top?limit=3")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (active && json?.rows?.length) setRows(json.rows.slice(0, 3));
+      })
+      .catch(() => {
+        /* keep the demo rows */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <section className="mt-14">
       <SectionLabel>The board</SectionLabel>
       <div className="overflow-hidden rounded-2xl border border-border bg-surface">
-        {rows.map(([rank, user, pts, top], i) => (
+        {rows.map((r, i) => (
           <div
-            key={user}
+            key={r.username}
             className={`flex items-center gap-3 px-4 py-3 ${
               i !== rows.length - 1 ? "border-b border-border" : ""
-            } ${top ? "bg-gold-dim" : ""}`}
+            }`}
           >
             <span
-              className={`w-7 font-score text-lg font-extrabold tabular-nums ${
-                top ? "text-gold" : "text-t2"
+              className={`grid h-7 w-7 shrink-0 place-items-center rounded-full font-score text-sm font-extrabold tabular-nums ${
+                MEDAL[r.rank] ?? "text-t2"
               }`}
             >
-              {rank}
+              {r.rank}
             </span>
-            <span className="grid h-6 w-6 place-items-center rounded bg-s3 text-[10px] font-bold text-t2">
-              {user.slice(0, 2).toUpperCase()}
+            <FlagImage
+              src={getCountryFlagSrc(r.favoriteCountry) ?? ""}
+              code={r.favoriteCountry}
+              name={r.favoriteCountry}
+              size={24}
+              className="rounded"
+            />
+            <span className="flex-1 truncate text-sm font-medium">
+              @{r.username}
             </span>
-            <span className="flex-1 text-sm font-medium">@{user}</span>
-            <span
-              className={`font-score text-lg font-extrabold tabular-nums ${
-                top ? "text-gold" : "text-accent"
-              }`}
-            >
-              {pts}
+            <span className="font-score text-lg font-extrabold tabular-nums text-accent">
+              {fmtPts(r.totalPoints)}
             </span>
           </div>
         ))}
