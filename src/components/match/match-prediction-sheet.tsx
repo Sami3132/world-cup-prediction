@@ -63,6 +63,7 @@ export function MatchPredictionSheet({
       setAway("");
     }
     setError(null);
+    setSubmitting(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, match?.id]);
 
@@ -128,6 +129,7 @@ export function MatchPredictionSheet({
               scoreExact: null,
             };
       onSaved(match.id, saved);
+      setSubmitting(false);
       onClose();
     } catch {
       setError("Network error — try again");

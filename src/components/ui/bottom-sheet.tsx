@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AnimatePresence,
   motion,
@@ -28,6 +29,13 @@ export function BottomSheet({
 }: BottomSheetProps) {
   const reduce = useReducedMotion();
 
+  // Portal to <body> so the fixed overlay is positioned against the viewport.
+  // Rendering inline would otherwise be trapped by any ancestor with a
+  // transform/filter/backdrop-filter (e.g. the blurred TopBar), which becomes
+  // the containing block for `position: fixed` children.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
   // Lock background scroll + close on Escape while open.
   useEffect(() => {
     if (!open) return;
@@ -47,7 +55,9 @@ export function BottomSheet({
     if (info.offset.y > 120 || info.velocity.y > 600) onClose();
   };
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-[100]">
@@ -87,6 +97,7 @@ export function BottomSheet({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
