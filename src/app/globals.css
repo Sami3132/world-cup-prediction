@@ -35,6 +35,12 @@
   --color-gold-strong:   #E69505;
   --color-gold-dim:      rgba(255, 176, 32, 0.12);
 
+  /* Medals — leaderboard podium (#1 reuses gold) */
+  --color-silver:        #C8CED6;
+  --color-silver-dim:    rgba(200, 206, 214, 0.12);
+  --color-bronze:        #CD8E52;
+  --color-bronze-dim:    rgba(205, 142, 82, 0.14);
+
   /* Semantic */
   --color-danger:        #FF4D4D;
   --color-danger-dim:    rgba(255, 77, 77, 0.12);

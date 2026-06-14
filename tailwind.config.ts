@@ -24,6 +24,14 @@ const config: Config = {
           strong: "var(--color-gold-strong)",
           dim: "var(--color-gold-dim)",
         },
+        silver: {
+          DEFAULT: "var(--color-silver)",
+          dim: "var(--color-silver-dim)",
+        },
+        bronze: {
+          DEFAULT: "var(--color-bronze)",
+          dim: "var(--color-bronze-dim)",
+        },
 
         danger: {
           DEFAULT: "var(--color-danger)",
