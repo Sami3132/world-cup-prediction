@@ -3,25 +3,34 @@ import type { UserRow } from "./supabase/types";
 
 /**
  * Get the current authenticated auth user (or null) — server-side.
- * Uses getUser() which revalidates the token with Supabase.
+ *
+ * Uses getSession() (a local cookie read, no network) rather than getUser().
+ * middleware.ts already calls getUser() on every request, which revalidates the
+ * token against Supabase and refreshes the cookie; downstream code can trust that
+ * freshly-validated cookie, so re-validating over the network on every page/layout
+ * render just adds latency to navigations.
  */
 export async function getAuthUser() {
   const supabase = await createClient();
   const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  return user;
+    data: { session },
+  } = await supabase.auth.getSession();
+  return session?.user ?? null;
 }
 
 /**
  * Get the current user's app profile row (public.users), or null if either
  * unauthenticated or not yet onboarded (no profile created).
+ *
+ * Like getAuthUser(), reads the session from cookies (no network) — middleware
+ * is the token validator. See getAuthUser() above.
  */
 export async function getCurrentUser(): Promise<UserRow | null> {
   const supabase = await createClient();
   const {
-    data: { user },
-  } = await supabase.auth.getUser();
+    data: { session },
+  } = await supabase.auth.getSession();
+  const user = session?.user;
   if (!user) return null;
 
   const { data: profile } = await supabase

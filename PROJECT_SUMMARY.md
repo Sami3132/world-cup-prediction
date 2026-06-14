@@ -203,6 +203,20 @@ handlers, the remaining `components/{match,leaderboard,groups,awards,profile,onb
 
 ## 8. Build log (newest first)
 
+- **2026-06-14** — **Fixed slow-feeling page navigation.** Two root causes diagnosed: (1) **no
+  `loading.tsx` anywhere** — App Router blocks the screen swap until the server render finishes, so
+  tapping a tab left the *old* page on screen (only the thin `TopLoader` moving) until all awaits
+  resolved → "nothing is happening" feel; (2) a **waterfall of `supabase.auth.getUser()` calls**
+  (each a network round-trip to Supabase auth, ~100–300ms) — middleware + every page's
+  `getCurrentUser()` re-validated the token over the network on every navigation. Fixes: added a
+  `Skeleton` primitive (`components/ui/skeleton.tsx`) and **`loading.tsx` skeletons** for `home /
+  predict / leaderboard / groups / profile` (instant feedback on tap + makes `<Link>` prefetch
+  effective on these dynamic routes); switched `lib/auth.ts` `getAuthUser`/`getCurrentUser` from
+  `getUser()` to **`getSession()`** (local cookie read, no network) — `middleware.ts` keeps
+  `getUser()` as the single token validator, so downstream renders trust the freshly-refreshed
+  cookie. Removes ~2 auth round-trips per navigation. `tsc --noEmit` green. *(Deferred: the live
+  leaderboard recompute over all users/matches/predictions on every home+leaderboard load — fine at
+  MVP scale, revisit via `leaderboard_cache` when counts grow.)*
 - **2026-06-13** — **Tap a leaderboard row → user detail sheet.** Both boards (global +
   group) share `LeaderboardView`, so one change covers both: rows are now buttons that open a
   `BottomSheet` (`components/leaderboard/user-detail-sheet.tsx`) showing that user's header
