@@ -203,6 +203,22 @@ handlers, the remaining `components/{match,leaderboard,groups,awards,profile,onb
 
 ## 8. Build log (newest first)
 
+- **2026-06-14** — **Floating-circle animated bottom nav.** Rebuilt `components/layout/bottom-nav.tsx`
+  with Framer Motion: a single green circle (`bg-accent-strong` = #19C25E) floats raised above the
+  bar and **slides horizontally between tabs on route change** via shared-layout (`layoutId="nav-
+  bubble"`) — works for any tab-to-tab jump including skipping several, no manual width math. The
+  active icon lifts (`y: -22`) into the circle and turns white (outline→solid crossfade); the
+  previous icon sinks back and its label fades in. Spring-based (`stiffness 360 / damping 30 /
+  mass 0.8`); `initial={false}` prevents mount flashes; `useReducedMotion` collapses all motion to
+  instant. State is driven by `usePathname`; the nav is never remounted on navigation. `tsc` green.
+  *(LIFT=22 geometry is reasoned, may want a few px of browser tuning. Page-content fade+rise
+  transition — agreed earlier — still pending.)*
+- **2026-06-14** — **Fixed the Japan flag everywhere.** Code mismatch, not the image: `countries.ts`
+  had Japan as `JAP` while fixtures/DB use the real FIFA code `JPN`, so `getCountryFlagSrc("JPN")`
+  missed and fell back to the code chip. Fixed `countries.ts` `JAP`→`JPN`. *(Pending: the same
+  `JAP`→`JPN` rename across the 26 Japanese players in `wc-players.json` — used for award-picker
+  player flags — was blocked by the Bash safety-classifier outage; run
+  `sed -i 's/"code":"JAP"/"code":"JPN"/g' src/lib/wc-players.json`.)*
 - **2026-06-14** — **Fixed the half-finished-signup auth trap + landing leaderboard flash.**
   *Auth trap:* picking a Google account writes a Supabase session cookie immediately (in
   `auth/callback`), but with no `public.users` profile yet the user is "authenticated-but-not-
