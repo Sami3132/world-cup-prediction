@@ -47,7 +47,7 @@ const TABS: Tab[] = [
 ];
 
 /** How far (px) the active icon lifts up into the floating circle. Tweak to taste. */
-const LIFT = 22;
+const LIFT = 14;
 
 /**
  * Premium, spring-based motion shared by the sliding circle and the icon lift,
@@ -99,7 +99,7 @@ export function BottomNav() {
                     layoutId="nav-bubble"
                     initial={false}
                     transition={transition}
-                    className="pointer-events-none absolute left-1/2 top-0 -ml-[26px] -mt-[26px] h-[52px] w-[52px] rounded-full bg-accent-strong shadow-glow-green ring-4 ring-bg"
+                    className="pointer-events-none absolute left-1/2 top-0 -ml-[26px] -mt-[18px] h-[52px] w-[52px] rounded-full bg-accent-strong shadow-glow-green ring-4 ring-bg"
                   />
                 )}
 
