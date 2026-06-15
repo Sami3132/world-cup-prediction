@@ -203,6 +203,20 @@ handlers, the remaining `components/{match,leaderboard,groups,awards,profile,onb
 
 ## 8. Build log (newest first)
 
+- **2026-06-14** — **Award picks now decay in value the later you commit (early-caller reward).**
+  Three pick tiers before the existing R16-end lock: **group stage (100%) → R32 (75%) → R16 (50%)**,
+  applied to every award's base points (winner 50 → 50/37.5/25, etc.). A pick's tier is frozen at its
+  last *value change* — derived from the row's `updated_at`, **no migration**. Re-saving the same
+  value is a no-op (doesn't bump `updated_at`), so revisiting the page never lowers your tier; you
+  can only drop a tier by actually changing the pick in a later round. Tier boundary = **round
+  kickoff** (earliest R32 / R16 `kickoff_utc`). New pure module `lib/award-scoring.ts`
+  (`PICK_STAGE_MULTIPLIER`, `awardPointsAtStage`, labels) shared by server + client. `lib/awards.ts`
+  `getAwards` now returns `picks: Record<type, {value, stage, points}>` + `currentStage`; `upsertAward`
+  returns the resolved `{stage, points}`. `/api/awards` echoes them back. UI (`award-cards.tsx`):
+  per-card note shows locked tier vs. current value, and a change that would *lower* a locked value
+  routes through a **confirm dialog** ("Lock a lower value?") before saving. **Settle caveat:** award
+  settling is still unbuilt; when built it must award `awardPointsAtStage(type, pick.stage)` and must
+  **not** write `updated_at` on these rows (would re-tier the pick). `tsc` green.
 - **2026-06-14** — **Floating-circle animated bottom nav.** Rebuilt `components/layout/bottom-nav.tsx`
   with Framer Motion: a single green circle (`bg-accent-strong` = #19C25E) floats raised above the
   bar and **slides horizontally between tabs on route change** via shared-layout (`layoutId="nav-

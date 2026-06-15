@@ -14,7 +14,14 @@ export default async function AwardsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const { picks, locked } = await getAwards();
+  const { picks, currentStage, locked } = await getAwards();
+
+  const stageBlurb =
+    currentStage === "group"
+      ? "Pick now for full points — award values drop once the knockouts begin."
+      : currentStage === "r32"
+        ? "We're in the Round of 32 — picks now lock at 75% value. Group-stage callers keep full points."
+        : "We're in the Round of 16 — picks now lock at 50% value, the last chance before they close.";
 
   return (
     <>
@@ -29,29 +36,27 @@ export default async function AwardsPage() {
           </div>
         ) : (
           <p className="mt-4 text-sm text-t2">
-            Make your five award picks. Each saves on its own — they lock when the
-            Round of 16 ends.
+            Make your five award picks. Each saves on its own — and the earlier you
+            call it, the more it&apos;s worth. {stageBlurb}
           </p>
         )}
 
         <div className="mt-4 space-y-3">
-          {AWARD_DEFS.map((def) =>
-            def.kind === "country" ? (
-              <CountryAwardCard
-                key={def.type}
-                def={def}
-                initialValue={picks[def.type] ?? ""}
-                locked={locked}
-              />
+          {AWARD_DEFS.map((def) => {
+            const pick = picks[def.type];
+            const common = {
+              def,
+              initialValue: pick?.value ?? "",
+              initialStage: pick?.stage ?? null,
+              currentStage,
+              locked,
+            };
+            return def.kind === "country" ? (
+              <CountryAwardCard key={def.type} {...common} />
             ) : (
-              <PlayerAwardCard
-                key={def.type}
-                def={def}
-                initialValue={picks[def.type] ?? ""}
-                locked={locked}
-              />
-            ),
-          )}
+              <PlayerAwardCard key={def.type} {...common} />
+            );
+          })}
         </div>
       </PageContainer>
     </>

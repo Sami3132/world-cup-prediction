@@ -6,6 +6,7 @@ import {
   ChevronRightIcon,
 } from "@heroicons/react/24/outline";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FlagImage } from "@/components/ui/flag-image";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -15,48 +16,161 @@ import {
   getCountryFlagSrc,
 } from "@/lib/countries";
 import { playersForFilter, type Player } from "@/lib/players";
+import {
+  awardPointsAtStage,
+  PICK_STAGE_LABEL,
+  type PickStage,
+} from "@/lib/award-scoring";
 import type { AwardDef } from "@/lib/awards";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
-async function saveAward(
-  awardType: string,
-  value: string,
-): Promise<{ ok: boolean; error?: string }> {
+interface SaveResult {
+  ok: boolean;
+  error?: string;
+  stage?: PickStage;
+  points?: number;
+}
+
+async function saveAward(awardType: string, value: string): Promise<SaveResult> {
   try {
     const res = await fetch("/api/awards", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ award_type: awardType, predicted_value: value }),
     });
-    if (!res.ok) {
-      const json = await res.json().catch(() => ({}));
-      return { ok: false, error: json.error ?? "Could not save" };
-    }
-    return { ok: true };
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, error: json.error ?? "Could not save" };
+    return { ok: true, stage: json.stage, points: json.points };
   } catch {
     return { ok: false, error: "Network error" };
   }
 }
 
+function fmtPts(n: number): string {
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
+
+/** Shared per-card props once the tier system is in play. */
+interface AwardCardProps {
+  def: AwardDef;
+  initialValue: string;
+  /** Tier the existing pick is locked at, or null if there's no pick yet. */
+  initialStage: PickStage | null;
+  /** Tier a pick made/changed right now would lock at. */
+  currentStage: PickStage;
+  locked: boolean;
+}
+
+/**
+ * Pick state + the "changing this lowers your points" guard, shared by the
+ * country and player cards. A change that would drop an already-locked value
+ * routes through a confirm dialog; anything else (new pick, or a same-or-higher
+ * tier) saves immediately.
+ */
+function useAwardPick(props: AwardCardProps) {
+  const { def, initialValue, initialStage, currentStage } = props;
+  const [value, setValue] = useState(initialValue);
+  const [savedStage, setSavedStage] = useState<PickStage | null>(
+    initialValue ? initialStage : null,
+  );
+  const [state, setState] = useState<SaveState>("idle");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
+
+  const currentPoints = awardPointsAtStage(def.type, currentStage);
+  const lockedPoints =
+    savedStage != null ? awardPointsAtStage(def.type, savedStage) : null;
+
+  async function doSave(next: string) {
+    setValue(next);
+    setState("saving");
+    setError(null);
+    const r = await saveAward(def.type, next);
+    if (r.ok) {
+      setState("saved");
+      if (r.stage) setSavedStage(r.stage);
+    } else {
+      setState("error");
+      setError(r.error ?? "Could not save");
+    }
+  }
+
+  /** Request a pick change — guarding against an accidental value drop. */
+  function request(next: string) {
+    if (next === value) return;
+    if (lockedPoints != null && currentPoints < lockedPoints) {
+      setPending(next);
+      return;
+    }
+    void doSave(next);
+  }
+
+  function confirmPending() {
+    if (pending != null) {
+      const v = pending;
+      setPending(null);
+      void doSave(v);
+    }
+  }
+
+  return {
+    value,
+    state,
+    error,
+    savedStage,
+    currentPoints,
+    lockedPoints,
+    pending,
+    request,
+    confirmPending,
+    cancelPending: () => setPending(null),
+  };
+}
+
+/** The tier/points helper line under each card's title. */
+function pickNote(
+  def: AwardDef,
+  savedStage: PickStage | null,
+  currentStage: PickStage,
+  lockedPoints: number | null,
+  currentPoints: number,
+): string {
+  if (savedStage != null && lockedPoints != null) {
+    if (currentPoints < lockedPoints) {
+      return `Locked at ${PICK_STAGE_LABEL[savedStage]} (${fmtPts(lockedPoints)} pts). Changing now locks ${fmtPts(currentPoints)} pts.`;
+    }
+    return `Locked at ${PICK_STAGE_LABEL[savedStage]} · ${fmtPts(lockedPoints)} pts`;
+  }
+  if (currentStage === "group") {
+    return `Full value — ${fmtPts(def.points)} pts before the knockouts begin`;
+  }
+  return `Worth ${fmtPts(currentPoints)} pts now (${PICK_STAGE_LABEL[currentStage]}) — drops each round`;
+}
+
 function CardShell({
   def,
+  points,
+  note,
   children,
 }: {
   def: AwardDef;
+  points: number;
+  note?: string;
   children: React.ReactNode;
 }) {
   return (
     <section className="rounded-2xl border border-border-s bg-surface p-4">
-      <div className="flex items-baseline justify-between">
+      <div className="flex items-baseline justify-between gap-2">
         <h2 className="font-condensed text-lg font-bold uppercase tracking-tight">
           {def.label}
         </h2>
-        <span className="font-condensed text-sm font-bold text-gold">
-          {def.points} pts
+        <span className="shrink-0 font-condensed text-sm font-bold text-gold">
+          {fmtPts(points)} pts
         </span>
       </div>
       <p className="mt-0.5 text-xs text-t2">{def.hint}</p>
+      {note && <p className="mt-1 text-[11px] text-t3">{note}</p>}
       <div className="mt-3">{children}</div>
     </section>
   );
@@ -80,21 +194,46 @@ function StatusLine({ state, error }: { state: SaveState; error: string | null }
   return null;
 }
 
-/** Tournament Winner — country picker (compact, bottom-sheet search). */
-export function CountryAwardCard({
+/** Confirm dialog shown when a change would lower a locked pick's value. */
+function LowerValueDialog({
   def,
-  initialValue,
-  locked,
+  pending,
+  lockedPoints,
+  currentPoints,
+  currentStage,
+  saving,
+  onConfirm,
+  onCancel,
 }: {
   def: AwardDef;
-  initialValue: string;
-  locked: boolean;
+  pending: string | null;
+  lockedPoints: number | null;
+  currentPoints: number;
+  currentStage: PickStage;
+  saving: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
 }) {
-  const [value, setValue] = useState(initialValue);
+  return (
+    <ConfirmDialog
+      open={pending != null}
+      onClose={onCancel}
+      onConfirm={onConfirm}
+      title="Lock a lower value?"
+      description={`Changing your ${def.label} now locks it at ${PICK_STAGE_LABEL[currentStage]} — ${fmtPts(currentPoints)} pts, down from ${lockedPoints != null ? fmtPts(lockedPoints) : "—"} pts. This can't be undone.`}
+      confirmLabel="Change pick"
+      confirmVariant="primary"
+      loading={saving}
+    />
+  );
+}
+
+/** Tournament Winner — country picker (compact, bottom-sheet search). */
+export function CountryAwardCard(props: AwardCardProps) {
+  const { def, currentStage, locked } = props;
+  const pick = useAwardPick(props);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [state, setState] = useState<SaveState>("idle");
-  const [error, setError] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -104,25 +243,25 @@ export function CountryAwardCard({
     );
   }, [query]);
 
-  async function pick(code: string) {
+  const headlinePoints = pick.lockedPoints ?? pick.currentPoints;
+  const note = pickNote(
+    def,
+    pick.savedStage,
+    currentStage,
+    pick.lockedPoints,
+    pick.currentPoints,
+  );
+
+  function choose(code: string) {
     setOpen(false);
-    setValue(code);
-    setState("saving");
-    setError(null);
-    const r = await saveAward(def.type, code);
-    if (r.ok) {
-      setState("saved");
-    } else {
-      setState("error");
-      setError(r.error ?? "Could not save");
-    }
+    pick.request(code);
   }
 
   return (
-    <CardShell def={def}>
+    <CardShell def={def} points={headlinePoints} note={locked ? undefined : note}>
       {locked ? (
         <p className="text-sm font-semibold text-text">
-          {value ? getCountryName(value) : "No pick"}
+          {pick.value ? getCountryName(pick.value) : "No pick"}
         </p>
       ) : (
         <>
@@ -131,16 +270,18 @@ export function CountryAwardCard({
             className="flex w-full items-center justify-between gap-2 rounded-xl border border-border-s bg-s3 px-3 py-2.5 text-left"
           >
             <span className="flex items-center gap-2">
-              {value ? (
+              {pick.value ? (
                 <>
                   <FlagImage
-                    src={getCountryFlagSrc(value) ?? ""}
-                    code={value}
-                    name={getCountryName(value)}
+                    src={getCountryFlagSrc(pick.value) ?? ""}
+                    code={pick.value}
+                    name={getCountryName(pick.value)}
                     size={24}
                     className="shrink-0 rounded"
                   />
-                  <span className="text-sm text-text">{getCountryName(value)}</span>
+                  <span className="text-sm text-text">
+                    {getCountryName(pick.value)}
+                  </span>
                 </>
               ) : (
                 <span className="text-sm text-t3">Choose a team</span>
@@ -149,7 +290,7 @@ export function CountryAwardCard({
             <ChevronRightIcon className="h-4 w-4 text-t3" />
           </button>
           <div className="mt-2 min-h-[1rem]">
-            <StatusLine state={state} error={error} />
+            <StatusLine state={pick.state} error={pick.error} />
           </div>
         </>
       )}
@@ -170,9 +311,9 @@ export function CountryAwardCard({
               {filtered.map((c) => (
                 <button
                   key={c.code}
-                  onClick={() => pick(c.code)}
+                  onClick={() => choose(c.code)}
                   className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm ${
-                    value === c.code
+                    pick.value === c.code
                       ? "border-accent bg-accent-dim text-text"
                       : "border-border bg-surface text-t2 hover:bg-s2"
                   }`}
@@ -191,6 +332,17 @@ export function CountryAwardCard({
           </div>
         </div>
       </BottomSheet>
+
+      <LowerValueDialog
+        def={def}
+        pending={pick.pending}
+        lockedPoints={pick.lockedPoints}
+        currentPoints={pick.currentPoints}
+        currentStage={currentStage}
+        saving={pick.state === "saving"}
+        onConfirm={pick.confirmPending}
+        onCancel={pick.cancelPending}
+      />
     </CardShell>
   );
 }
@@ -216,20 +368,11 @@ function PlayerRow({ p }: { p: Player }) {
 }
 
 /** Player awards — pick from the eligible squad list (bottom-sheet search). */
-export function PlayerAwardCard({
-  def,
-  initialValue,
-  locked,
-}: {
-  def: AwardDef;
-  initialValue: string;
-  locked: boolean;
-}) {
-  const [value, setValue] = useState(initialValue);
+export function PlayerAwardCard(props: AwardCardProps) {
+  const { def, currentStage, locked } = props;
+  const pick = useAwardPick(props);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [state, setState] = useState<SaveState>("idle");
-  const [error, setError] = useState<string | null>(null);
 
   const pool = useMemo(
     () => playersForFilter(def.filter ?? "all"),
@@ -251,51 +394,53 @@ export function PlayerAwardCard({
   }, [query, pool]);
 
   const selected = useMemo(
-    () => pool.find((p) => p.name === value),
-    [pool, value],
+    () => pool.find((p) => p.name === pick.value),
+    [pool, pick.value],
   );
 
-  async function pick(name: string) {
+  const headlinePoints = pick.lockedPoints ?? pick.currentPoints;
+  const note = pickNote(
+    def,
+    pick.savedStage,
+    currentStage,
+    pick.lockedPoints,
+    pick.currentPoints,
+  );
+
+  function choose(name: string) {
     setOpen(false);
     setQuery("");
-    setValue(name);
-    setState("saving");
-    setError(null);
-    const r = await saveAward(def.type, name);
-    if (r.ok) {
-      setState("saved");
-    } else {
-      setState("error");
-      setError(r.error ?? "Could not save");
-    }
+    pick.request(name);
   }
 
   if (locked) {
     return (
-      <CardShell def={def}>
-        <p className="text-sm font-semibold text-text">{value || "No pick"}</p>
+      <CardShell def={def} points={headlinePoints}>
+        <p className="text-sm font-semibold text-text">
+          {pick.value || "No pick"}
+        </p>
       </CardShell>
     );
   }
 
   return (
-    <CardShell def={def}>
+    <CardShell def={def} points={headlinePoints} note={note}>
       <button
         onClick={() => setOpen(true)}
         className="flex w-full items-center justify-between gap-2 rounded-xl border border-border-s bg-s3 px-3 py-2.5 text-left"
       >
         {selected ? (
           <PlayerRow p={selected} />
-        ) : value ? (
+        ) : pick.value ? (
           // Pre-existing free-text pick from before the picker existed.
-          <span className="text-sm text-text">{value}</span>
+          <span className="text-sm text-text">{pick.value}</span>
         ) : (
           <span className="text-sm text-t3">Choose a player</span>
         )}
         <ChevronRightIcon className="h-4 w-4 shrink-0 text-t3" />
       </button>
       <div className="mt-2 min-h-[1rem]">
-        <StatusLine state={state} error={error} />
+        <StatusLine state={pick.state} error={pick.error} />
       </div>
 
       <BottomSheet
@@ -322,15 +467,15 @@ export function PlayerAwardCard({
               filtered.map((p) => (
                 <button
                   key={`${p.code}-${p.name}`}
-                  onClick={() => pick(p.name)}
+                  onClick={() => choose(p.name)}
                   className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left ${
-                    value === p.name
+                    pick.value === p.name
                       ? "border-accent bg-accent-dim"
                       : "border-border bg-surface hover:bg-s2"
                   }`}
                 >
                   <PlayerRow p={p} />
-                  {value === p.name && (
+                  {pick.value === p.name && (
                     <CheckCircleIcon className="h-5 w-5 shrink-0 text-accent" />
                   )}
                 </button>
@@ -339,6 +484,17 @@ export function PlayerAwardCard({
           </div>
         </div>
       </BottomSheet>
+
+      <LowerValueDialog
+        def={def}
+        pending={pick.pending}
+        lockedPoints={pick.lockedPoints}
+        currentPoints={pick.currentPoints}
+        currentStage={currentStage}
+        saving={pick.state === "saving"}
+        onConfirm={pick.confirmPending}
+        onCancel={pick.cancelPending}
+      />
     </CardShell>
   );
 }
