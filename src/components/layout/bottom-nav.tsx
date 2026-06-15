@@ -90,13 +90,16 @@ export function BottomNav() {
                 aria-label={tab.label}
                 className="relative flex h-[56px] flex-col items-center justify-center gap-1 outline-none"
               >
-                {/* Floating green circle — one element, slides between tabs. */}
+                {/* Floating green circle — one element, slides between tabs.
+                    Centered with negative margins (NOT translate): Framer's
+                    layout animation owns `transform`, so any transform-based
+                    centering gets clobbered after the first route change. */}
                 {isActive && (
                   <motion.span
                     layoutId="nav-bubble"
                     initial={false}
                     transition={transition}
-                    className="pointer-events-none absolute left-1/2 top-0 grid h-[52px] w-[52px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-accent-strong shadow-glow-green ring-4 ring-bg"
+                    className="pointer-events-none absolute left-1/2 top-0 -ml-[26px] -mt-[26px] h-[52px] w-[52px] rounded-full bg-accent-strong shadow-glow-green ring-4 ring-bg"
                   />
                 )}
 
