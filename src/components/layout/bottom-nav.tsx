@@ -38,7 +38,7 @@ const TABS: Tab[] = [
   },
   {
     href: "/leaderboard",
-    label: "Boards",
+    label: "LeaderBoard",
     icon: ChartBarIcon,
     active: ChartSolid,
   },
