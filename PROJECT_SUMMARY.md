@@ -203,6 +203,18 @@ handlers, the remaining `components/{match,leaderboard,groups,awards,profile,onb
 
 ## 8. Build log (newest first)
 
+- **2026-06-14** — **Fixed leaderboard not updating after a match settles (1000-row cap).** Root cause:
+  `getLeaderboard`/`getGroupLeaderboard` in `lib/leaderboard-read.ts` read the **entire predictions
+  table unpaginated**; PostgREST silently truncates any query at **1000 rows** (Supabase default), so
+  once total predictions (users × kicked-off matches) crossed ~1000, newly-scored rows fell outside
+  the capped read and totals/ranks went stale. The per-user detail sheet was unaffected because it
+  filters `.eq("user_id", …)` (small result) — which is why a user could see `points_earned` on the
+  game but no change to their total. Classic "worked until the data grew" regression. Fix: added a
+  `fetchAll()` helper that pages through in 1000-row chunks via `.range()`, applied to the users +
+  matches + predictions reads in both leaderboard functions. All leaderboard surfaces (page,
+  `/api/leaderboard`, `/api/leaderboard/top`, group board, profile stats) go through these, so all are
+  fixed. `tsc` green. *(Note: `rebuildLeaderboardCache` reads predictions per-user so it was never
+  capped; the cache remains correct but is still unused for reads.)*
 - **2026-06-14** — **Award picks now decay in value the later you commit (early-caller reward).**
   Three pick tiers before the existing R16-end lock: **group stage (100%) → R32 (75%) → R16 (50%)**,
   applied to every award's base points (winner 50 → 50/37.5/25, etc.). A pick's tier is frozen at its

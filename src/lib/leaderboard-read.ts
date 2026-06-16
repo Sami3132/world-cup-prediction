@@ -1,6 +1,26 @@
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
 
+/**
+ * Fetch every row of a query, paging past PostgREST's per-request cap (1000 rows
+ * by default). A single unpaginated `.select()` silently truncates at the cap —
+ * which quietly corrupts full-table aggregates (e.g. the leaderboard) once a
+ * table grows beyond it. Pages in chunks of 1000 until a short page is returned.
+ */
+async function fetchAll<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: T[] | null }>,
+): Promise<T[]> {
+  const SIZE = 1000;
+  const rows: T[] = [];
+  for (let from = 0; ; from += SIZE) {
+    const { data } = await page(from, from + SIZE - 1);
+    if (!data || data.length === 0) break;
+    rows.push(...data);
+    if (data.length < SIZE) break;
+  }
+  return rows;
+}
+
 /** Leaderboard stage filter. "final" includes the third-place match. */
 export type LeaderboardStage =
   | "all"
@@ -59,14 +79,22 @@ export async function getLeaderboard({
 }: GetLeaderboardOpts): Promise<LeaderboardPage> {
   const admin = createAdminClient();
 
-  const [{ data: users }, { data: matches }, { data: preds }] =
-    await Promise.all([
-      admin.from("users").select("id, username, favorite_country"),
-      admin.from("matches").select("id, stage"),
+  // Paginated reads — these full-table scans must not hit the 1000-row cap, or
+  // totals silently drop predictions and the leaderboard goes stale.
+  const [users, matches, preds] = await Promise.all([
+    fetchAll((from, to) =>
+      admin.from("users").select("id, username, favorite_country").range(from, to),
+    ),
+    fetchAll((from, to) =>
+      admin.from("matches").select("id, stage").range(from, to),
+    ),
+    fetchAll((from, to) =>
       admin
         .from("predictions")
-        .select("user_id, match_id, points_earned, score_exact"),
-    ]);
+        .select("user_id, match_id, points_earned, score_exact")
+        .range(from, to),
+    ),
+  ]);
 
   // Which match ids count for this filter.
   const allowStages = stage === "all" ? null : STAGE_GROUPS[stage];
@@ -137,14 +165,21 @@ export async function getGroupLeaderboard({
 
   const memberIdSet = new Set(memberIds);
 
-  const [{ data: users }, { data: matches }, { data: preds }] =
-    await Promise.all([
-      admin.from("users").select("id, username, favorite_country"),
-      admin.from("matches").select("id, stage"),
+  // Paginated reads — avoid the 1000-row cap (see getLeaderboard / fetchAll).
+  const [users, matches, preds] = await Promise.all([
+    fetchAll((from, to) =>
+      admin.from("users").select("id, username, favorite_country").range(from, to),
+    ),
+    fetchAll((from, to) =>
+      admin.from("matches").select("id, stage").range(from, to),
+    ),
+    fetchAll((from, to) =>
       admin
         .from("predictions")
-        .select("user_id, match_id, points_earned, score_exact"),
-    ]);
+        .select("user_id, match_id, points_earned, score_exact")
+        .range(from, to),
+    ),
+  ]);
 
   // Filter users to group members only
   const groupUsers = (users ?? []).filter((u) => memberIdSet.has(u.id));
