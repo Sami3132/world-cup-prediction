@@ -1,11 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  ChevronUpIcon,
-  ChevronDownIcon,
-  MinusIcon,
-} from "@heroicons/react/24/solid";
+import { MinusIcon } from "@heroicons/react/24/solid";
 import { FlagImage } from "@/components/ui/flag-image";
 import { Button } from "@/components/ui/button";
 import { UserDetailSheet } from "@/components/leaderboard/user-detail-sheet";
@@ -16,10 +12,25 @@ import type {
   RankMovement,
 } from "@/lib/leaderboard-read";
 
+/** Solid up/down triangle (filled), the conventional mover glyph. */
+function Triangle({ up, className }: { up: boolean; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 12 12"
+      aria-hidden
+      fill="currentColor"
+      className={className}
+    >
+      <path d={up ? "M6 2 L11 10 L1 10 Z" : "M6 10 L1 2 L11 2 Z"} />
+    </svg>
+  );
+}
+
 /**
- * Mover indicator shown left of the rank: green up-caret (+places) when a user
- * climbed since the last result, red down-caret when they dropped, and a muted
- * dash when unchanged / 0 points / no baseline yet.
+ * Mover indicator shown left of the rank: places moved + a filled green up-
+ * triangle when a user climbed since the last result, places + a red down-
+ * triangle when they dropped, and a muted dash when unchanged / 0 points / no
+ * baseline yet. Counter sits to the left of the triangle.
  */
 function MovementIndicator({ m }: { m: RankMovement }) {
   if (m.dir === "none") {
@@ -35,17 +46,13 @@ function MovementIndicator({ m }: { m: RankMovement }) {
   const up = m.dir === "up";
   return (
     <span
-      className={`flex w-7 shrink-0 items-center justify-center gap-px font-condensed text-xs font-bold tabular-nums ${
+      className={`flex w-7 shrink-0 items-center justify-center gap-0.5 font-condensed text-xs font-bold tabular-nums ${
         up ? "text-accent" : "text-danger"
       }`}
       aria-label={up ? `Up ${m.places}` : `Down ${m.places}`}
     >
-      {up ? (
-        <ChevronUpIcon className="h-3 w-3" />
-      ) : (
-        <ChevronDownIcon className="h-3 w-3" />
-      )}
       {m.places}
+      <Triangle up={up} className="h-2.5 w-2.5" />
     </span>
   );
 }
