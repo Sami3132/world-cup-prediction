@@ -37,7 +37,7 @@ export function InviteExplainer() {
           <ModeCard
             icon={<TrophyIcon className="h-5 w-5" />}
             title="Score"
-            points="5 pts"
+            points="6 pts"
             desc="Predict the exact scoreline. Bigger risk, bigger reward."
             gold
           />
@@ -49,7 +49,7 @@ export function InviteExplainer() {
         <SubLabel>How points work</SubLabel>
         <div className="overflow-hidden rounded-2xl border border-border-s bg-surface">
           <PointsRow label="Quick — correct outcome" value="3 pts" />
-          <PointsRow label="Score — exact scoreline" value="5 pts" gold />
+          <PointsRow label="Score — exact scoreline" value="6 pts" gold />
           <PointsRow label="Score — right winner, wrong score" value="2 pts" />
           <PointsRow label="Wrong prediction" value="0 pts" muted last />
         </div>
