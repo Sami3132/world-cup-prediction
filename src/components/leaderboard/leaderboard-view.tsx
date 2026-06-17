@@ -12,7 +12,12 @@ import type {
   RankMovement,
 } from "@/lib/leaderboard-read";
 
-/** Solid up/down triangle (filled), the conventional mover glyph. */
+/**
+ * Solid up/down triangle (filled), the conventional mover glyph. The paths are
+ * positioned so the triangle's *centroid* (its visual center, not its bounding
+ * box) sits at the viewBox's vertical center — otherwise an up-triangle reads
+ * bottom-heavy and a down-triangle top-heavy, misaligning them next to the count.
+ */
 function Triangle({ up, className }: { up: boolean; className?: string }) {
   return (
     <svg
@@ -21,7 +26,7 @@ function Triangle({ up, className }: { up: boolean; className?: string }) {
       fill="currentColor"
       className={className}
     >
-      <path d={up ? "M6 2 L11 10 L1 10 Z" : "M6 10 L1 2 L11 2 Z"} />
+      <path d={up ? "M6 1 L10.5 8.5 L1.5 8.5 Z" : "M6 11 L1.5 3.5 L10.5 3.5 Z"} />
     </svg>
   );
 }
@@ -46,7 +51,7 @@ function MovementIndicator({ m }: { m: RankMovement }) {
   const up = m.dir === "up";
   return (
     <span
-      className={`flex w-7 shrink-0 items-center justify-center gap-0.5 font-condensed text-xs font-bold tabular-nums ${
+      className={`flex w-7 shrink-0 items-center justify-center gap-0.5 font-condensed text-xs font-bold leading-none tabular-nums ${
         up ? "text-accent" : "text-danger"
       }`}
       aria-label={up ? `Up ${m.places}` : `Down ${m.places}`}
