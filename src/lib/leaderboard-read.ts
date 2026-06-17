@@ -40,6 +40,36 @@ const STAGE_GROUPS: Record<Exclude<LeaderboardStage, "all">, string[]> = {
   final: ["final", "third_place"],
 };
 
+/**
+ * How a user's rank changed since the last result was settled. "none" (a neutral
+ * dash in the UI) covers: no baseline yet, a 0-point user, or a genuinely
+ * unchanged rank — see computeMovement.
+ */
+export interface RankMovement {
+  dir: "up" | "down" | "none";
+  /** Absolute number of places moved; 0 when dir is "none". */
+  places: number;
+}
+
+const NEUTRAL: RankMovement = { dir: "none", places: 0 };
+
+/**
+ * Diff a user's current rank against their snapshot. Up = climbed (lower number).
+ * 0-point users and users without a baseline always read neutral, so a new
+ * sign-up or an alphabetical reshuffle among 0-point ties never shows an arrow.
+ */
+function computeMovement(
+  totalPoints: number,
+  currentRank: number,
+  previousRank: number | null | undefined,
+): RankMovement {
+  if (totalPoints <= 0 || previousRank == null) return NEUTRAL;
+  const delta = previousRank - currentRank;
+  if (delta > 0) return { dir: "up", places: delta };
+  if (delta < 0) return { dir: "down", places: -delta };
+  return NEUTRAL;
+}
+
 export interface LeaderboardRow {
   rank: number;
   userId: string;
@@ -49,6 +79,8 @@ export interface LeaderboardRow {
   predictionsMade: number;
   exactScores: number;
   isViewer: boolean;
+  /** Mover indicator vs the pre-settle snapshot. Always "none" off the all-time board. */
+  movement: RankMovement;
 }
 
 export interface LeaderboardPage {
@@ -137,12 +169,71 @@ export async function getLeaderboard({
     )
     .map((r, i) => ({ ...r, rank: i + 1 }));
 
-  const viewer = ranked.find((r) => r.isViewer) ?? null;
+  // Mover arrows only on the all-time board (per product decision). Diff current
+  // ranks against the pre-settle snapshot held in leaderboard_cache.previous_rank.
+  let prevByUser = new Map<string, number | null>();
+  if (stage === "all") {
+    const cacheRows = await fetchAll<{ user_id: string; previous_rank: number | null }>(
+      (from, to) =>
+        admin
+          .from("leaderboard_cache")
+          .select("user_id, previous_rank")
+          .range(from, to),
+    );
+    prevByUser = new Map(cacheRows.map((c) => [c.user_id, c.previous_rank]));
+  }
+
+  const withMovement: LeaderboardRow[] = ranked.map((r) => ({
+    ...r,
+    movement:
+      stage === "all"
+        ? computeMovement(r.totalPoints, r.rank, prevByUser.get(r.userId))
+        : NEUTRAL,
+  }));
+
+  const viewer = withMovement.find((r) => r.isViewer) ?? null;
   return {
-    rows: ranked.slice(offset, offset + limit),
-    totalCount: ranked.length,
+    rows: withMovement.slice(offset, offset + limit),
+    totalCount: withMovement.length,
     viewer,
   };
+}
+
+/**
+ * Every user's current all-time rank (userId → rank). Used to snapshot ranks
+ * just before a match settles, so the board can show how that result moved
+ * people. Same ordering as getLeaderboard (points desc, then username).
+ */
+export async function getAllTimeRanks(): Promise<Map<string, number>> {
+  const admin = createAdminClient();
+
+  const [users, preds] = await Promise.all([
+    fetchAll((from, to) =>
+      admin.from("users").select("id, username").range(from, to),
+    ),
+    fetchAll((from, to) =>
+      admin.from("predictions").select("user_id, points_earned").range(from, to),
+    ),
+  ]);
+
+  const points = new Map<string, number>();
+  for (const p of preds) {
+    points.set(p.user_id, (points.get(p.user_id) ?? 0) + (p.points_earned ?? 0));
+  }
+
+  const ranks = new Map<string, number>();
+  users
+    .map((u) => ({
+      userId: u.id,
+      username: u.username,
+      points: Math.round((points.get(u.id) ?? 0) * 10) / 10,
+    }))
+    .sort(
+      (x, y) => y.points - x.points || x.username.localeCompare(y.username),
+    )
+    .forEach((r, i) => ranks.set(r.userId, i + 1));
+
+  return ranks;
 }
 
 /**
@@ -205,7 +296,7 @@ export async function getGroupLeaderboard({
     agg.set(p.user_id, a);
   }
 
-  const ranked = groupUsers
+  const ranked: LeaderboardRow[] = groupUsers
     .map((u) => {
       const a = agg.get(u.id) ?? { points: 0, made: 0, exact: 0 };
       return {
@@ -216,6 +307,8 @@ export async function getGroupLeaderboard({
         predictionsMade: a.made,
         exactScores: a.exact,
         isViewer: u.id === viewerUserId,
+        // Mover arrows are an all-time-global-board feature; group boards stay neutral.
+        movement: NEUTRAL,
       };
     })
     .sort(

@@ -203,6 +203,17 @@ handlers, the remaining `components/{match,leaderboard,groups,awards,profile,onb
 
 ## 8. Build log (newest first)
 
+- **2026-06-17** — **Leaderboard mover indicator (▲/▼/–).** Each all-time-board row now shows whether
+  the latest result moved the user up (green up-caret + places), down (red down-caret + places), or
+  not at all (muted dash), left of the rank number. Baseline = **rank just before the last settle**:
+  `settleMatch` captures `getAllTimeRanks()` before scoring and `rebuildLeaderboardCache(admin,
+  previousRanks)` stores it in the new **`leaderboard_cache.previous_rank`** column (migration
+  `0003_leaderboard_previous_rank.sql` — **must be run on the live DB**; until then the board still
+  works, arrows just stay neutral). `getLeaderboard` diffs current rank vs `previous_rank` and only
+  populates `movement` on the **all-time** board (group boards + stage-filtered views stay neutral).
+  0-point users, brand-new users (no baseline), and unchanged ranks all read neutral — so a sign-up or
+  alphabetical reshuffle among 0-point ties never shows a misleading arrow. UI: `MovementIndicator` in
+  `leaderboard-view.tsx`. `tsc` green. **Arrows appear after the first settle following the migration.**
 - **2026-06-14** — **Fixed leaderboard not updating after a match settles (1000-row cap).** Root cause:
   `getLeaderboard`/`getGroupLeaderboard` in `lib/leaderboard-read.ts` read the **entire predictions
   table unpaginated**; PostgREST silently truncates any query at **1000 rows** (Supabase default), so

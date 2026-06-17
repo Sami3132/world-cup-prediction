@@ -212,6 +212,7 @@ export interface Database {
           correct_results: number;
           exact_scores: number;
           last_updated: string;
+          previous_rank: number | null;
         };
         Insert: {
           user_id: string;
@@ -222,6 +223,7 @@ export interface Database {
           correct_results?: number;
           exact_scores?: number;
           last_updated?: string;
+          previous_rank?: number | null;
         };
         Update: Partial<
           Database["public"]["Tables"]["leaderboard_cache"]["Insert"]

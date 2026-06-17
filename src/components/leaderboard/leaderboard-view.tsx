@@ -1,6 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import {
+  ChevronUpIcon,
+  ChevronDownIcon,
+  MinusIcon,
+} from "@heroicons/react/24/solid";
 import { FlagImage } from "@/components/ui/flag-image";
 import { Button } from "@/components/ui/button";
 import { UserDetailSheet } from "@/components/leaderboard/user-detail-sheet";
@@ -8,7 +13,42 @@ import { getCountryFlagSrc } from "@/lib/countries";
 import type {
   LeaderboardRow,
   LeaderboardStage,
+  RankMovement,
 } from "@/lib/leaderboard-read";
+
+/**
+ * Mover indicator shown left of the rank: green up-caret (+places) when a user
+ * climbed since the last result, red down-caret when they dropped, and a muted
+ * dash when unchanged / 0 points / no baseline yet.
+ */
+function MovementIndicator({ m }: { m: RankMovement }) {
+  if (m.dir === "none") {
+    return (
+      <span
+        className="flex w-7 shrink-0 items-center justify-center text-t3"
+        aria-label="No change"
+      >
+        <MinusIcon className="h-3.5 w-3.5" />
+      </span>
+    );
+  }
+  const up = m.dir === "up";
+  return (
+    <span
+      className={`flex w-7 shrink-0 items-center justify-center gap-px font-condensed text-xs font-bold tabular-nums ${
+        up ? "text-accent" : "text-danger"
+      }`}
+      aria-label={up ? `Up ${m.places}` : `Down ${m.places}`}
+    >
+      {up ? (
+        <ChevronUpIcon className="h-3 w-3" />
+      ) : (
+        <ChevronDownIcon className="h-3 w-3" />
+      )}
+      {m.places}
+    </span>
+  );
+}
 
 const PAGE_SIZE = 50;
 
@@ -127,17 +167,20 @@ export function LeaderboardView({
                 r.isViewer ? "bg-accent-dim/40" : ""
               }`}
             >
-              {MEDAL[r.rank] ? (
-                <span
-                  className={`grid h-7 w-7 shrink-0 place-items-center rounded-full font-condensed text-sm font-bold tabular-nums ${MEDAL[r.rank]}`}
-                >
-                  {r.rank}
-                </span>
-              ) : (
-                <span className="grid h-7 w-7 shrink-0 place-items-center font-condensed text-lg font-bold tabular-nums text-t2">
-                  {r.rank}
-                </span>
-              )}
+              <span className="flex shrink-0 items-center gap-1">
+                <MovementIndicator m={r.movement} />
+                {MEDAL[r.rank] ? (
+                  <span
+                    className={`grid h-7 w-7 shrink-0 place-items-center rounded-full font-condensed text-sm font-bold tabular-nums ${MEDAL[r.rank]}`}
+                  >
+                    {r.rank}
+                  </span>
+                ) : (
+                  <span className="grid h-7 w-7 shrink-0 place-items-center font-condensed text-lg font-bold tabular-nums text-t2">
+                    {r.rank}
+                  </span>
+                )}
+              </span>
               <FlagImage
                 src={getCountryFlagSrc(r.favoriteCountry) ?? ""}
                 code={r.favoriteCountry}

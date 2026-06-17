@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { rebuildLeaderboardCache } from "./leaderboard";
+import { getAllTimeRanks } from "./leaderboard-read";
 import { calculatePredictionPoints } from "./scoring";
 import type { Database } from "./supabase/types";
 
@@ -37,6 +38,11 @@ export async function settleMatch(
     .eq("id", matchId)
     .maybeSingle();
   if (!match) return { ok: false, error: "Match not found", status: 404 };
+
+  // Snapshot ranks as they stand *before* this result is scored, so the board can
+  // show how the result moved each user (the mover arrows). Captured here, before
+  // any prediction points change below.
+  const previousRanks = await getAllTimeRanks();
 
   // Record the result. For group stage the 90-min score is the final score.
   const matchUpdate: Database["public"]["Tables"]["matches"]["Update"] = {
@@ -83,7 +89,7 @@ export async function settleMatch(
       .eq("id", p.id);
   }
 
-  await rebuildLeaderboardCache(admin);
+  await rebuildLeaderboardCache(admin, previousRanks);
 
   return { ok: true, scored: preds?.length ?? 0 };
 }
