@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { FlagImage } from "@/components/ui/flag-image";
+import { DevCredit } from "@/components/ui/dev-credit";
 import { WC_2026_COUNTRIES, getCountryFlagSrc } from "@/lib/countries";
 import { CheckCircleIcon, XCircleIcon } from "@heroicons/react/24/solid";
 
@@ -219,6 +220,8 @@ export default function OnboardingPage() {
           Wrong account? Sign out
         </button>
       </form>
+
+      <DevCredit className="mt-6" />
     </div>
   );
 }

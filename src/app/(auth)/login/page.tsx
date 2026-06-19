@@ -7,6 +7,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DevCredit } from "@/components/ui/dev-credit";
 import { CheckCircleIcon } from "@heroicons/react/24/solid";
 import Image from "next/image";
 
@@ -152,6 +153,8 @@ export default function LoginPage() {
           </p>
         </>
       )}
+
+      <DevCredit className="mt-10" />
     </div>
   );
 }

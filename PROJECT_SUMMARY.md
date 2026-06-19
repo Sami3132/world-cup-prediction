@@ -203,6 +203,11 @@ handlers, the remaining `components/{match,leaderboard,groups,awards,profile,onb
 
 ## 8. Build log (newest first)
 
+- **2026-06-19** — **Developer credit.** New reusable `components/ui/dev-credit.tsx` renders
+  "Developed by @samiguish" with the handle linking to `https://t.me/samiguish` (new tab, subtle
+  muted footer style, handle in accent green). Placed at the bottom of: the About modal
+  (`about-button.tsx`), `/login`, `/onboarding`, the public invite landing `/g/[code]`, and `/profile`.
+  `tsc` green.
 - **2026-06-17** — **Leaderboard mover indicator (▲/▼/–).** Each all-time-board row now shows whether
   the latest result moved the user up (green up-caret + places), down (red down-caret + places), or
   not at all (muted dash), left of the rank number. Baseline = **rank just before the last settle**:

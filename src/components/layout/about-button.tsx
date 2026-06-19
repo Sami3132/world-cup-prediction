@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { InformationCircleIcon } from "@heroicons/react/24/outline";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { DevCredit } from "@/components/ui/dev-credit";
 import { STAGE_MULTIPLIERS, AWARD_POINTS, pointTiers } from "@/lib/scoring";
 
 // Real numbers, pulled from the scoring engine so they never drift from behaviour.
@@ -199,6 +200,8 @@ export function AboutButton() {
               their predictions on matches that have kicked off.
             </p>
           </Section>
+
+          <DevCredit className="mt-8" />
         </div>
       </BottomSheet>
     </>

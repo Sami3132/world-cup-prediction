@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, LiveDot } from "@/components/ui/badge";
 import { FlagImage } from "@/components/ui/flag-image";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DevCredit } from "@/components/ui/dev-credit";
 import { getCountryFlagSrc } from "@/lib/countries";
 
 export default function Home() {
@@ -19,6 +20,7 @@ export default function Home() {
         <DemoMatchCard />
         <LeaderboardPeek />
         <FinalCta />
+        <DevCredit className="mt-8" />
       </main>
       <footer className="mx-auto max-w-content px-4 pb-10 text-center text-xs text-t3">
         World Cup Predictor 2026 · Built for the group chat

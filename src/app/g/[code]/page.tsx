@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { UsersIcon } from "@heroicons/react/24/outline";
 import { JoinGroupButton } from "@/components/groups/join-group-button";
 import { InviteExplainer } from "@/components/groups/invite-explainer";
+import { DevCredit } from "@/components/ui/dev-credit";
 import { getCurrentUser } from "@/lib/auth";
 import { getGroupByInviteCode } from "@/lib/groups";
 
@@ -124,6 +125,8 @@ export default async function InviteLandingPage({
           Joining {group.name} · free, no app to download.
         </p> */}
       </div>
+
+      <DevCredit className="mt-10" />
     </main>
   );
 }

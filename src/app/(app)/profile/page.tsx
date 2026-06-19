@@ -7,6 +7,7 @@ import {
 import { TopBar } from "@/components/layout/top-bar";
 import { PageContainer } from "@/components/layout/page-container";
 import { FlagImage } from "@/components/ui/flag-image";
+import { DevCredit } from "@/components/ui/dev-credit";
 import { ProfileEditor } from "@/components/profile/profile-editor";
 import { getCurrentUser, isAdmin } from "@/lib/auth";
 import { getProfileStats, usernameChangeStatus } from "@/lib/profile";
@@ -120,6 +121,8 @@ export default async function ProfilePage() {
             Sign out
           </button>
         </form>
+
+        <DevCredit className="mt-8" />
       </PageContainer>
     </>
   );
