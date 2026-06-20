@@ -6,6 +6,7 @@ import { motion, useReducedMotion, type Transition } from "framer-motion";
 import {
   HomeIcon,
   ViewfinderCircleIcon,
+  TableCellsIcon,
   ChartBarIcon,
   UsersIcon,
   UserCircleIcon,
@@ -13,6 +14,7 @@ import {
 import {
   HomeIcon as HomeSolid,
   ViewfinderCircleIcon as ViewfinderSolid,
+  TableCellsIcon as TableSolid,
   ChartBarIcon as ChartSolid,
   UsersIcon as UsersSolid,
   UserCircleIcon as UserSolid,
@@ -36,6 +38,7 @@ const TABS: Tab[] = [
     icon: ViewfinderCircleIcon,
     active: ViewfinderSolid,
   },
+  { href: "/table", label: "Tables", icon: TableCellsIcon, active: TableSolid },
   {
     href: "/leaderboard",
     label: "Leaderboard",

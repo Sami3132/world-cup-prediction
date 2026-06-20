@@ -13,6 +13,7 @@ import type { Database } from "@/lib/supabase/types";
 const APP_PREFIXES = [
   "/home",
   "/predict",
+  "/table",
   "/leaderboard",
   "/groups",
   "/profile",

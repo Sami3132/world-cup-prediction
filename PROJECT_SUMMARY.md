@@ -203,6 +203,37 @@ handlers, the remaining `components/{match,leaderboard,groups,awards,profile,onb
 
 ## 8. Build log (newest first)
 
+- **2026-06-21** — **Insights polish: sheet height, animation, home wiring, all-groups table.** Four
+  fixes: (1) **BottomSheet** now caps at `max-h-[92dvh]` with a `flex-col` layout — drag handle fixed,
+  body `flex-1 overflow-y-auto overscroll-contain` — so expanding the Form&table panel scrolls inside
+  the sheet instead of growing off the top of the screen. (2) The Form&table dropdown now **animates
+  open/closed** (Framer `AnimatePresence` + height/opacity, out-expo easing, reduced-motion aware)
+  instead of snapping. (3) Wired insights into the **home "next match"** prediction modal — `home/page`
+  loads `getGroupStandings()` and passes `standings` + the feed to `NextMatchCard`, which derives form
+  client-side. (4) **Table page now lists every group stacked** (removed the A–L chip selector) — legend
+  once at top, then all 12 `GroupTable`s; `StandingsView` is now a pure server component; loading
+  skeleton updated to match. `tsc` green.
+- **2026-06-20** — **Form & group-table dropdown on predict cards + modal.** Each predict card now has
+  a collapsible "Form & table" section (a toggle row *below* the predict button — siblings, since they
+  can't nest), and the same panel is embedded in the prediction sheet under the teams. Shows: the
+  match's **group standings** (compact mini-table — position/P/GD/Pts, the two playing teams
+  highlighted) and **each team's results so far** this WC as W/D/L score chips ("W 2–1 KOR"), newest
+  first. New `components/match/match-insights.tsx` (`MatchInsights`, `hasInsights`, pure
+  `computeFormByTeam`). Data is free: the predict page now also loads `getGroupStandings()` (passed via
+  `MatchFeed`), and form is derived client-side from the feed (which already carries every match) — no
+  new API. Knockout matches (no group) show form only. `MatchCard`/`MatchPredictionSheet` insight props
+  are optional, so the Results sheet and home "next match" modal still compile unchanged (home modal
+  doesn't show insights yet — easy follow-up). `tsc` green.
+- **2026-06-20** — **Group Tables page (live standings).** New `/table` route showing every group's
+  (A–L) standings, computed live from the `matches` table on each load (`lib/standings.ts`
+  `getGroupStandings`) — no cache/cron needed since admins settle scores manually; always reflects the
+  latest 90-min results (3-1-0). Group chips select one group at a time; full columns (P W D L GD Pts);
+  **full FIFA tiebreakers** (head-to-head pts→GD→goals among tied teams, then overall GD→goals→code);
+  qualification shading (top 2 green = advance, 3rd gold = best-third spot, 4th plain) + legend. All
+  teams show from day one with zeros. New bottom-nav tab **between Predict and Leaderboard** (table
+  icon); nav is now **6 tabs** so "Leaderboard" label shortened to "Boards" to fit 375px. Registered
+  `/table` in `middleware.ts` APP_PREFIXES; added `loading.tsx` skeleton. `tsc` green. *(Future ideas:
+  tap a team → their fixtures + predict shortcut; "your predicted table vs reality" toggle.)*
 - **2026-06-19** — **Developer credit.** New reusable `components/ui/dev-credit.tsx` renders
   "Developed by @samiguish" with the handle linking to `https://t.me/samiguish` (new tab, subtle
   muted footer style, handle in accent green). Placed at the bottom of: the About modal

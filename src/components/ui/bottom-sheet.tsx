@@ -8,6 +8,7 @@ import {
   useReducedMotion,
   type PanInfo,
 } from "framer-motion";
+import { cn } from "@/lib/utils";
 
 export interface BottomSheetProps {
   open: boolean;
@@ -15,6 +16,12 @@ export interface BottomSheetProps {
   children: React.ReactNode;
   /** Accessible label for the dialog. */
   ariaLabel?: string;
+  /**
+   * Height utility for the sheet. Defaults to content-driven (`max-h-[92dvh]`).
+   * Pass a fixed height (e.g. "h-[82dvh]") to keep the sheet's top edge stable
+   * when inner content expands/collapses.
+   */
+  height?: string;
 }
 
 /**
@@ -75,7 +82,7 @@ export function BottomSheet({
             role="dialog"
             aria-modal="true"
             aria-label={ariaLabel}
-            className="absolute inset-x-0 bottom-0 mx-auto max-w-content rounded-t-3xl border-t border-border-s bg-surface pb-[max(1rem,env(safe-area-inset-bottom))] shadow-soft"
+            className="absolute inset-x-0 bottom-0 mx-auto flex max-h-[92dvh] max-w-content flex-col rounded-t-3xl border-t border-border-s bg-surface pb-[max(1rem,env(safe-area-inset-bottom))] shadow-soft"
             initial={reduce ? { opacity: 0 } : { y: "100%" }}
             animate={reduce ? { opacity: 1 } : { y: 0 }}
             exit={reduce ? { opacity: 0 } : { y: "100%" }}
@@ -89,11 +96,13 @@ export function BottomSheet({
             dragElastic={{ top: 0, bottom: 0.6 }}
             onDragEnd={handleDragEnd}
           >
-            {/* Drag handle */}
-            <div className="flex justify-center pt-3 pb-1">
+            {/* Drag handle (fixed; the body below scrolls) */}
+            <div className="flex shrink-0 justify-center pt-3 pb-1">
               <span className="h-1.5 w-10 rounded-full bg-s3" />
             </div>
-            <div className="px-4 pt-2">{children}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-2">
+              {children}
+            </div>
           </motion.div>
         </div>
       )}

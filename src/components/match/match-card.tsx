@@ -6,11 +6,22 @@ import { Spinner } from "@/components/ui/spinner";
 import { FlagImage } from "@/components/ui/flag-image";
 import { getCountryFlagSrc } from "@/lib/countries";
 import { formatKickoffTime, stageLabel, cn } from "@/lib/utils";
+import {
+  MatchInsights,
+  hasInsights,
+  type FormResult,
+} from "./match-insights";
 import type { FeedMatch } from "@/lib/matches";
+import type { GroupStanding } from "@/lib/standings";
 
 interface MatchCardProps {
   match: FeedMatch;
   onPredict: (match: FeedMatch) => void;
+  /** The match's group table (null for knockout). */
+  standing?: GroupStanding | null;
+  /** Each team's results so far (already keyed by code upstream). */
+  homeForm?: FormResult[];
+  awayForm?: FormResult[];
 }
 
 /** Trim a one-decimal points value: 4.5 → "4.5", 20.0 → "20". */
@@ -31,10 +42,25 @@ function predictionLabel(
   return `${p.predictedHome}–${p.predictedAway}`;
 }
 
-export function MatchCard({ match, onPredict }: MatchCardProps) {
+export function MatchCard({
+  match,
+  onPredict,
+  standing = null,
+  homeForm = [],
+  awayForm = [],
+}: MatchCardProps) {
   const predictable =
     match.status === "upcoming" && new Date(match.kickoffUtc) > new Date();
   const interactive = predictable;
+
+  // A team's own match never appears in its "results so far".
+  const homeResults = homeForm.filter((f) => f.matchId !== match.id);
+  const awayResults = awayForm.filter((f) => f.matchId !== match.id);
+  const showInsights = hasInsights({
+    standing,
+    homeForm: homeResults,
+    awayForm: awayResults,
+  });
 
   const body = (
     <>
@@ -71,18 +97,35 @@ export function MatchCard({ match, onPredict }: MatchCardProps) {
     </>
   );
 
-  if (interactive) {
-    return (
-      <button
-        onClick={() => onPredict(match)}
-        className="w-full rounded-2xl border border-border-s bg-surface p-4 text-left transition-colors hover:bg-s2 active:scale-[0.99]"
-      >
-        {body}
-      </button>
-    );
-  }
+  // Card container holds the predict area and the insights toggle as *siblings*
+  // (can't nest the toggle button inside the predict button).
   return (
-    <div className="rounded-2xl border border-border-s bg-surface p-4">{body}</div>
+    <div className="overflow-hidden rounded-2xl border border-border-s bg-surface">
+      {interactive ? (
+        <button
+          onClick={() => onPredict(match)}
+          className="block w-full p-4 text-left transition-colors hover:bg-s2 active:scale-[0.99]"
+        >
+          {body}
+        </button>
+      ) : (
+        <div className="p-4">{body}</div>
+      )}
+
+      {showInsights && (
+        <div className="border-t border-border px-4">
+          <MatchInsights
+            homeCode={match.homeCode}
+            homeTeam={match.homeTeam}
+            awayCode={match.awayCode}
+            awayTeam={match.awayTeam}
+            standing={standing}
+            homeForm={homeResults}
+            awayForm={awayResults}
+          />
+        </div>
+      )}
+    </div>
   );
 }
 

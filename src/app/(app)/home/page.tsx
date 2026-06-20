@@ -8,6 +8,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getPredictFeed, type FeedMatch } from "@/lib/matches";
 import { getLeaderboard } from "@/lib/leaderboard-read";
 import { getAwards } from "@/lib/awards";
+import { getGroupStandings } from "@/lib/standings";
 import { getCountryFlagSrc } from "@/lib/countries";
 import { stageLabel } from "@/lib/utils";
 
@@ -19,10 +20,11 @@ export default async function HomePage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const [feed, board, awards] = await Promise.all([
+  const [feed, board, awards, standings] = await Promise.all([
     getPredictFeed(),
     getLeaderboard({ viewerUserId: user.id, limit: 1 }),
     getAwards(),
+    getGroupStandings(),
   ]);
 
   const now = Date.now();
@@ -70,7 +72,11 @@ export default async function HomePage() {
             Next match
           </h2>
           {nextMatch ? (
-            <NextMatchCard match={nextMatch} />
+            <NextMatchCard
+              match={nextMatch}
+              standings={standings}
+              allMatches={feed}
+            />
           ) : (
             <p className="rounded-2xl border border-dashed border-border bg-surface/50 px-4 py-6 text-center text-sm text-t2">
               No upcoming matches.

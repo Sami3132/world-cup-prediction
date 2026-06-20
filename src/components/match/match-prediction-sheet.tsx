@@ -16,7 +16,13 @@ import {
   formatKickoffTime,
   formatKickoffDate,
 } from "@/lib/utils";
+import {
+  MatchInsights,
+  hasInsights,
+  type FormResult,
+} from "./match-insights";
 import type { FeedMatch, FeedPrediction } from "@/lib/matches";
+import type { GroupStanding } from "@/lib/standings";
 import type { PredictionMode, PredictionResult } from "@/lib/supabase/types";
 
 interface MatchPredictionSheetProps {
@@ -24,6 +30,9 @@ interface MatchPredictionSheetProps {
   open: boolean;
   onClose: () => void;
   onSaved: (matchId: string, prediction: FeedPrediction) => void;
+  standing?: GroupStanding | null;
+  homeForm?: FormResult[];
+  awayForm?: FormResult[];
 }
 
 const clampScore = (raw: string): string => {
@@ -37,6 +46,9 @@ export function MatchPredictionSheet({
   open,
   onClose,
   onSaved,
+  standing = null,
+  homeForm = [],
+  awayForm = [],
 }: MatchPredictionSheetProps) {
   const { preferredMode, setPreferredMode } = usePredictionPrefs();
   const [mode, setMode] = useState<PredictionMode>("quick");
@@ -173,6 +185,21 @@ export function MatchPredictionSheet({
             <span className="text-center text-xs text-t2">{match.awayTeam}</span>
           </div>
         </div>
+
+        {/* Form & group table */}
+        {hasInsights({ standing, homeForm, awayForm }) && (
+          <div className="mt-4 rounded-xl border border-border-s bg-surface px-3">
+            <MatchInsights
+              homeCode={match.homeCode}
+              homeTeam={match.homeTeam}
+              awayCode={match.awayCode}
+              awayTeam={match.awayTeam}
+              standing={standing}
+              homeForm={homeForm.filter((f) => f.matchId !== match.id)}
+              awayForm={awayForm.filter((f) => f.matchId !== match.id)}
+            />
+          </div>
+        )}
 
         {/* Mode toggle */}
         <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl bg-s3 p-1">

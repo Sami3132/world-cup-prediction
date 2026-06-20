@@ -15,11 +15,14 @@ import {
   matchesStageFilter,
   type StageFilterKey,
 } from "./stage-filter";
+import { computeFormByTeam } from "./match-insights";
 import { formatKickoffDate } from "@/lib/utils";
 import type { FeedMatch, FeedPrediction } from "@/lib/matches";
+import type { GroupStanding } from "@/lib/standings";
 
 interface MatchFeedProps {
   initialMatches: FeedMatch[];
+  standings: GroupStanding[];
 }
 
 interface DayGroup {
@@ -27,12 +30,29 @@ interface DayGroup {
   matches: FeedMatch[];
 }
 
-export function MatchFeed({ initialMatches }: MatchFeedProps) {
+export function MatchFeed({ initialMatches, standings }: MatchFeedProps) {
   const [matches, setMatches] = useState(initialMatches);
   const [filter, setFilter] = useState<StageFilterKey>("all");
   const [selected, setSelected] = useState<FeedMatch | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [resultsOpen, setResultsOpen] = useState(false);
+
+  // Insights context — group table + each team's results so far (from the feed).
+  const standingsByGroup = useMemo(
+    () => new Map(standings.map((s) => [s.group, s])),
+    [standings],
+  );
+  const formByTeam = useMemo(() => computeFormByTeam(matches), [matches]);
+
+  function insightsFor(m: FeedMatch) {
+    return {
+      standing: m.groupLabel
+        ? standingsByGroup.get(m.groupLabel) ?? null
+        : null,
+      homeForm: formByTeam.get(m.homeCode) ?? [],
+      awayForm: formByTeam.get(m.awayCode) ?? [],
+    };
+  }
 
   // Finished matches live in the Results sheet; the feed keeps only what's still
   // relevant (upcoming + live), so it stops growing endlessly as games settle.
@@ -129,7 +149,12 @@ export function MatchFeed({ initialMatches }: MatchFeedProps) {
               </h2>
               <div className="space-y-2.5">
                 {day.matches.map((m) => (
-                  <MatchCard key={m.id} match={m} onPredict={openSheet} />
+                  <MatchCard
+                    key={m.id}
+                    match={m}
+                    onPredict={openSheet}
+                    {...insightsFor(m)}
+                  />
                 ))}
               </div>
             </section>
@@ -142,6 +167,9 @@ export function MatchFeed({ initialMatches }: MatchFeedProps) {
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}
         onSaved={handleSaved}
+        {...(selected
+          ? insightsFor(selected)
+          : { standing: null, homeForm: [], awayForm: [] })}
       />
 
       <ResultsSheet

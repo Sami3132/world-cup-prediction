@@ -1,19 +1,36 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { FlagImage } from "@/components/ui/flag-image";
 import { MatchPredictionSheet } from "@/components/match/match-prediction-sheet";
+import { computeFormByTeam } from "@/components/match/match-insights";
 import { stageLabel, formatTimeUntil, formatKickoffTime } from "@/lib/utils";
 import { getCountryFlagSrc } from "@/lib/countries";
 import type { FeedMatch } from "@/lib/matches";
+import type { GroupStanding } from "@/lib/standings";
 
 /** Home "next match" card: live countdown + opens the prediction sheet. */
-export function NextMatchCard({ match }: { match: FeedMatch }) {
+export function NextMatchCard({
+  match,
+  standings = [],
+  allMatches = [],
+}: {
+  match: FeedMatch;
+  /** Group tables, for the prediction sheet's Form & table panel. */
+  standings?: GroupStanding[];
+  /** The full feed, to derive each team's results so far. */
+  allMatches?: FeedMatch[];
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [, setTick] = useState(0);
+
+  const formByTeam = useMemo(() => computeFormByTeam(allMatches), [allMatches]);
+  const standing = match.groupLabel
+    ? standings.find((s) => s.group === match.groupLabel) ?? null
+    : null;
 
   // Re-render every 30s so the countdown stays fresh.
   useEffect(() => {
@@ -48,6 +65,9 @@ export function NextMatchCard({ match }: { match: FeedMatch }) {
         open={open}
         onClose={() => setOpen(false)}
         onSaved={() => router.refresh()}
+        standing={standing}
+        homeForm={formByTeam.get(match.homeCode) ?? []}
+        awayForm={formByTeam.get(match.awayCode) ?? []}
       />
     </>
   );

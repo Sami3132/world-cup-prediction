@@ -5,12 +5,16 @@ import { PredictTabs } from "@/components/match/predict-tabs";
 import { MatchFeed } from "@/components/match/match-feed";
 import { getCurrentUser } from "@/lib/auth";
 import { getPredictFeed } from "@/lib/matches";
+import { getGroupStandings } from "@/lib/standings";
 
 export default async function PredictPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const matches = await getPredictFeed();
+  const [matches, standings] = await Promise.all([
+    getPredictFeed(),
+    getGroupStandings(),
+  ]);
 
   return (
     <>
@@ -18,7 +22,7 @@ export default async function PredictPage() {
       <PageContainer className="py-4">
         <PredictTabs active="matches" />
         <div className="mt-4">
-          <MatchFeed initialMatches={matches} />
+          <MatchFeed initialMatches={matches} standings={standings} />
         </div>
       </PageContainer>
     </>
