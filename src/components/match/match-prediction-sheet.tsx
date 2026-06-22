@@ -162,8 +162,13 @@ export function MatchPredictionSheet({
           : null;
 
   return (
-    <BottomSheet open={open} onClose={onClose} ariaLabel="Make a prediction">
-      <div className="pb-2">
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      ariaLabel="Make a prediction"
+      height="h-[85dvh]"
+    >
+      <div className="flex h-full flex-col pb-2">
         {/* Match meta */}
         <p className="text-xs font-semibold uppercase tracking-widest text-t3">
           {stageLabel(match.stage, match.groupLabel)}
@@ -282,7 +287,7 @@ export function MatchPredictionSheet({
           </p>
         )}
 
-        <div className="mt-5">
+        <div className="mt-auto pt-5">
           <Button fullWidth disabled={!canSubmit} loading={submitting} onClick={submit}>
             {existing ? "Update prediction" : "Confirm prediction"}
           </Button>

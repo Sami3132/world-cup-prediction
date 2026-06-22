@@ -203,6 +203,14 @@ handlers, the remaining `components/{match,leaderboard,groups,awards,profile,onb
 
 ## 8. Build log (newest first)
 
+- **2026-06-22** — **Stable prediction sheet + table selector/search.** (1) `BottomSheet` gained a
+  `height` prop (cn-merged, defaults to `max-h-[92dvh]`). The prediction sheet now uses a **fixed
+  `h-[85dvh]`** with its inner content a `flex h-full flex-col` and the Confirm footer pinned via
+  `mt-auto` — so opening the Form&table panel fills reserved space at the bottom instead of pushing the
+  sheet's top edge upward (the visual glitch). (2) Table page (`standings-view.tsx`, now a client
+  component): added a **sticky group selector** (A–L circles, smooth `scrollIntoView` to each group via
+  `id="group-X"` + `scroll-mt`) and a **live search** below it — filters the stacked groups by team
+  name/code or group letter as you type, highlights matching rows, and shows an empty state. `tsc` green.
 - **2026-06-21** — **Insights polish: sheet height, animation, home wiring, all-groups table.** Four
   fixes: (1) **BottomSheet** now caps at `max-h-[92dvh]` with a `flex-col` layout — drag handle fixed,
   body `flex-1 overflow-y-auto overscroll-contain` — so expanding the Form&table panel scrolls inside

@@ -33,6 +33,7 @@ export function BottomSheet({
   onClose,
   children,
   ariaLabel = "Dialog",
+  height,
 }: BottomSheetProps) {
   const reduce = useReducedMotion();
 
@@ -82,7 +83,10 @@ export function BottomSheet({
             role="dialog"
             aria-modal="true"
             aria-label={ariaLabel}
-            className="absolute inset-x-0 bottom-0 mx-auto flex max-h-[92dvh] max-w-content flex-col rounded-t-3xl border-t border-border-s bg-surface pb-[max(1rem,env(safe-area-inset-bottom))] shadow-soft"
+            className={cn(
+              "absolute inset-x-0 bottom-0 mx-auto flex max-w-content flex-col rounded-t-3xl border-t border-border-s bg-surface pb-[max(1rem,env(safe-area-inset-bottom))] shadow-soft",
+              height ?? "max-h-[92dvh]",
+            )}
             initial={reduce ? { opacity: 0 } : { y: "100%" }}
             animate={reduce ? { opacity: 1 } : { y: 0 }}
             exit={reduce ? { opacity: 0 } : { y: "100%" }}
