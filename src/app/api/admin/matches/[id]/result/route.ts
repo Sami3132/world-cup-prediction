@@ -1,7 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getCurrentUser, isAdmin } from "@/lib/auth";
 import { settleMatch } from "@/lib/settle";
+
+/** Read pages whose content is derived from settled match results. */
+const RESULT_DRIVEN_PATHS = ["/table", "/home", "/leaderboard", "/predict"];
 
 const bodySchema = z.object({
   home_score: z.number().int().min(0).max(99),
@@ -43,5 +47,10 @@ export async function POST(
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
+
+  // Invalidate result-driven pages so navigation shows the new result/bracket
+  // advancement without a hard refresh (clears Next's Router + full-route cache).
+  for (const path of RESULT_DRIVEN_PATHS) revalidatePath(path);
+
   return NextResponse.json({ ok: true, scored: result.scored });
 }

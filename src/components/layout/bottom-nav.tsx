@@ -38,7 +38,7 @@ const TABS: Tab[] = [
     icon: ViewfinderCircleIcon,
     active: ViewfinderSolid,
   },
-  { href: "/table", label: "Tables", icon: TableCellsIcon, active: TableSolid },
+  { href: "/table", label: "Bracket", icon: TableCellsIcon, active: TableSolid },
   {
     href: "/leaderboard",
     label: "Leaderboard",

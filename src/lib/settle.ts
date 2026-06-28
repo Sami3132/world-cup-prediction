@@ -3,7 +3,55 @@ import { createAdminClient } from "./supabase/admin";
 import { rebuildLeaderboardCache } from "./leaderboard";
 import { getAllTimeRanks } from "./leaderboard-read";
 import { calculatePredictionPoints, isKnockout } from "./scoring";
+import {
+  KNOCKOUT_SELECT,
+  resolveBracketTeams,
+  type KnockoutRow,
+} from "./bracket";
+import { TBD_CODE } from "./utils";
 import type { Database, PenWinner } from "./supabase/types";
+
+/** Placeholder team written into a knockout slot whose participant isn't decided. */
+const TBD_TEAM = { code: TBD_CODE, name: "To be determined", flag: "" };
+
+/**
+ * Persist bracket advancement: derive each knockout slot's teams from current
+ * results and write them into the next-round rows. Base round (R32, ≤88) is the
+ * source and never rewritten. A slot whose feeders aren't both settled reverts to
+ * TBD, so corrections cascade. Filling a slot's real teams is what opens it for
+ * prediction (see `isTbdTeams` gate in upsertPrediction).
+ */
+async function propagateKnockout(
+  admin: ReturnType<typeof createAdminClient>,
+): Promise<void> {
+  const { data } = await admin
+    .from("matches")
+    .select(KNOCKOUT_SELECT)
+    .neq("stage", "group");
+  const rows = (data ?? []) as KnockoutRow[];
+  const byId = new Map(rows.map((r) => [r.api_id, r]));
+
+  for (const [matchNo, teams] of resolveBracketTeams(rows)) {
+    if (matchNo <= 88) continue; // base round — never rewritten
+    const row = byId.get(matchNo);
+    if (!row) continue; // slot not seeded yet
+    const home = teams.home ?? TBD_TEAM;
+    const away = teams.away ?? TBD_TEAM;
+    if (row.home_code === home.code && row.away_code === away.code) continue; // unchanged
+    await admin
+      .from("matches")
+      .update({
+        home_team: home.name,
+        home_code: home.code,
+        home_flag: home.flag,
+        away_team: away.name,
+        away_code: away.code,
+        away_flag: away.flag,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("api_id", matchNo);
+  }
+}
 
 export type SettleResult =
   | { ok: true; scored: number }
@@ -153,6 +201,12 @@ export async function settleMatch(
         score_exact: scored.score_exact,
       })
       .eq("id", p.id);
+  }
+
+  // Knockout: advance winners into the next-round slots so the bracket persists
+  // and a next-round match becomes predictable once both its feeders are settled.
+  if (knockout) {
+    await propagateKnockout(admin);
   }
 
   await rebuildLeaderboardCache(admin, previousRanks);

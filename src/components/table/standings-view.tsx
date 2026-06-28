@@ -102,7 +102,7 @@ function GroupTable({
   return (
     <section
       id={id}
-      className="overflow-hidden rounded-2xl border border-border-s bg-surface scroll-mt-[120px]"
+      className="overflow-hidden rounded-2xl border border-border-s bg-surface scroll-mt-[176px]"
     >
       <div className="px-3 py-2.5">
         <h2 className="font-condensed text-lg font-bold uppercase tracking-tight">
@@ -186,8 +186,9 @@ export function StandingsView({ groups }: { groups: GroupStanding[] }) {
 
   return (
     <>
-      {/* Sticky controls: group selector + search */}
-      <div className="sticky top-[52px] z-20 -mx-4 space-y-2.5 bg-bg/80 px-4 py-2.5 backdrop-blur-md">
+      {/* Sticky controls: group selector + search. Offset sits below the
+          Groups|Bracket toggle bar (which is sticky at top-[52px]). */}
+      <div className="sticky top-[108px] z-20 -mx-4 space-y-2.5 bg-bg/80 px-4 py-2.5 backdrop-blur-md">
         {/* Group selector — instant scroll to a group */}
         <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div className="flex w-max gap-2">

@@ -1,22 +1,26 @@
 import { redirect } from "next/navigation";
 import { TopBar } from "@/components/layout/top-bar";
 import { PageContainer } from "@/components/layout/page-container";
-import { StandingsView } from "@/components/table/standings-view";
+import { TableTabs } from "@/components/table/table-tabs";
 import { getCurrentUser } from "@/lib/auth";
 import { getGroupStandings } from "@/lib/standings";
+import { getBracket } from "@/lib/bracket";
 
-/** Live group-stage standings, recomputed from match results on every load. */
+/** Group standings + knockout bracket, both recomputed from match data on load. */
 export default async function TablePage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const groups = await getGroupStandings();
+  const [groups, bracket] = await Promise.all([
+    getGroupStandings(),
+    getBracket(),
+  ]);
 
   return (
     <>
-      <TopBar title="Group Tables" />
+      <TopBar title="Bracket" />
       <PageContainer className="py-4">
-        <StandingsView groups={groups} />
+        <TableTabs groups={groups} bracket={bracket} />
       </PageContainer>
     </>
   );
