@@ -61,7 +61,7 @@ const rows = [
   // Thu Jul 2
   row(84, team("Spain", "ESP"), team("Austria", "AUT"), "2026-07-02T19:00:00Z", "SoFi Stadium", "Inglewood, California"),
   row(83, team("Portugal", "POR"), team("Croatia", "CRO"), "2026-07-02T23:00:00Z", "BMO Field", "Toronto, Ontario"),
-  row(85, team("Switzerland", "SUI"), team("Iran", "IRN"), "2026-07-03T03:00:00Z", "BC Place", "Vancouver, British Columbia"),
+  row(85, team("Switzerland", "SUI"), team("Algeria", "ALG"), "2026-07-03T03:00:00Z", "BC Place", "Vancouver, British Columbia"),
   // Fri Jul 3
   row(88, team("Australia", "AUS"), team("Egypt", "EGY"), "2026-07-03T18:00:00Z", "AT&T Stadium", "Arlington, Texas"),
   row(86, team("Argentina", "ARG"), team("Cabo Verde", "CPV"), "2026-07-03T22:00:00Z", "Hard Rock Stadium", "Miami Gardens, Florida"),

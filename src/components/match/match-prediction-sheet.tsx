@@ -464,7 +464,7 @@ function PenWinnerBox({
         <p className="text-xs font-semibold uppercase tracking-wide text-t3">
           Penalty winner
         </p>
-        <span className="text-[10px] font-semibold uppercase tracking-wide text-t3">
+        <span className="text-[10px] font-semibold uppercase tracking-wide text-accent">
           optional bonus
         </span>
       </div>

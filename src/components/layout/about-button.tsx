@@ -7,7 +7,8 @@ import { DevCredit } from "@/components/ui/dev-credit";
 import { STAGE_MULTIPLIERS, AWARD_POINTS, pointTiers } from "@/lib/scoring";
 
 // Real numbers, pulled from the scoring engine so they never drift from behaviour.
-const base = pointTiers("group");
+// The Round of 32 is the worked example here (clean values: 6 / 15 / 4 / 5).
+const r32 = pointTiers("r32");
 const finalT = pointTiers("final");
 
 const STAGE_ROWS: [string, number][] = [
@@ -22,6 +23,7 @@ const STAGE_ROWS: [string, number][] = [
 
 const AWARD_ROWS: [string, number][] = [
   ["Tournament Winner", AWARD_POINTS.winner],
+  ["Best Player", AWARD_POINTS.best_player],
   ["Golden Boot", AWARD_POINTS.golden_boot],
   ["Top Assister", AWARD_POINTS.top_assist],
   ["Golden Glove", AWARD_POINTS.golden_glove],
@@ -112,14 +114,19 @@ export function AboutButton() {
               can&apos;t be changed after. Each match can be predicted two ways:
               a quick pick or an exact score.
             </p>
+            <p className="mt-2 text-xs text-t3">
+              Point values below use the Round of 32 as the example — they scale
+              up each knockout round (see Multipliers).
+            </p>
           </Section>
 
           <Section title="Quick pick — play it safe">
             <p className="mb-2 text-sm leading-relaxed text-t2">
-              Just call the outcome: home win, draw, or away win.
+              Just call the outcome: home win, draw, or away win. In the
+              knockouts a draw means it goes to penalties.
             </p>
             <ul className="overflow-hidden rounded-2xl border border-border bg-surface">
-              <PointRow label="Correct outcome" value={`${base.quick} pts`} />
+              <PointRow label="Correct outcome" value={`${r32.quick} pts`} />
               <li className="border-t border-border" />
               <PointRow label="Wrong outcome" value="0 pts" tone="muted" />
             </ul>
@@ -130,10 +137,10 @@ export function AboutButton() {
               Predict the exact scoreline. Bigger payoff, harder to nail.
             </p>
             <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
-              <PointRow label="Exact score" value={`${base.exact} pts`} />
+              <PointRow label="Exact score" value={`${r32.exact} pts`} />
               <PointRow
                 label="Right winner, wrong score"
-                value={`${base.outcome} pts`}
+                value={`${r32.outcome} pts`}
                 tone="gold"
               />
               <PointRow label="Wrong outcome" value="0 pts" tone="muted" />
@@ -141,9 +148,33 @@ export function AboutButton() {
             <p className="mt-2 rounded-xl bg-s2 px-3 py-2 text-xs leading-relaxed text-t2">
               Scores are judged on the{" "}
               <span className="font-semibold text-text">
-                result after 90 minutes
-              </span>
-              . Extra time and penalties never change your points.
+                final score before penalties
+              </span>{" "}
+              — the 90-minute score in the group stage, or the score after extra
+              time (120&apos;) in the knockouts.
+            </p>
+          </Section>
+
+          <Section title="Extra time &amp; penalties">
+            <p className="mb-2 text-sm leading-relaxed text-t2">
+              From the Round of 32, a level game goes to extra time and then a
+              penalty shootout. Predict a{" "}
+              <span className="font-medium text-text">Draw</span> if you think
+              it&apos;ll go to penalties — then optionally call who wins the
+              shootout for a bonus.
+            </p>
+            <ul className="overflow-hidden rounded-2xl border border-border bg-surface">
+              <PointRow
+                label="Name the penalty shootout winner"
+                value={`+${r32.penBonus} pts`}
+                tone="gold"
+              />
+            </ul>
+            <p className="mt-2 rounded-xl bg-s2 px-3 py-2 text-xs leading-relaxed text-t2">
+              Heads up: a team-win pick scores{" "}
+              <span className="font-semibold text-text">0</span> if that team
+              only advances on penalties — predict the Draw to cover that. The
+              bonus is only on a Draw prediction.
             </p>
           </Section>
 
@@ -167,18 +198,18 @@ export function AboutButton() {
             </ul>
             <p className="mt-2 rounded-xl bg-s2 px-3 py-2 text-xs leading-relaxed text-t2">
               Example: an exact score is worth{" "}
-              <span className="font-semibold text-text">{base.exact} pts</span>{" "}
-              in the group stage, but{" "}
+              <span className="font-semibold text-text">{r32.exact} pts</span>{" "}
+              in the Round of 32 and climbs to{" "}
               <span className="font-semibold text-gold">
                 {finalT.exact} pts
               </span>{" "}
-              in the Final ({base.exact} × {STAGE_MULTIPLIERS.final}).
+              in the Final.
             </p>
           </Section>
 
           <Section title="Tournament awards">
             <p className="mb-2 text-sm leading-relaxed text-t2">
-              Make five one-off picks for the tournament. These lock when the
+              Make six one-off picks for the tournament. These lock when the
               Round of 16 ends, so get them in early.
             </p>
             <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
