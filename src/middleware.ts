@@ -6,6 +6,7 @@ import type { Database } from "@/lib/supabase/types";
  * Refreshes the Supabase session on every request and guards routes:
  *  - unauthenticated users hitting an app route  → /login
  *  - authenticated users hitting /login          → /home
+ *  - authenticated users hitting / (marketing)   → /predict
  *
  * Onboarding (creating the users row) is enforced in the (app) layout, not here,
  * to avoid an extra DB round-trip on every request.
@@ -66,6 +67,16 @@ export async function middleware(request: NextRequest) {
   if (user && pathname === "/login") {
     const url = request.nextUrl.clone();
     url.pathname = "/home";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
+
+  // Authenticated users never need the marketing landing — send them into the
+  // app. (If they have no profile row yet, the (app) layout bounces them on to
+  // /onboarding.) Logged-out visitors still get the landing page at /.
+  if (user && pathname === "/") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/predict";
     url.search = "";
     return NextResponse.redirect(url);
   }

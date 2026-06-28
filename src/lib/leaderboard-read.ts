@@ -97,6 +97,26 @@ interface GetLeaderboardOpts {
 }
 
 /**
+ * Leaderboard ordering, shared by every board + the mover-arrow baseline so they
+ * never disagree: most points first; ties broken by more exact scores, then by
+ * fewer predictions made (reward efficiency), then username for a stable order.
+ */
+interface Rankable {
+  totalPoints: number;
+  exactScores: number;
+  predictionsMade: number;
+  username: string;
+}
+function byRank(x: Rankable, y: Rankable): number {
+  return (
+    y.totalPoints - x.totalPoints ||
+    y.exactScores - x.exactScores ||
+    x.predictionsMade - y.predictionsMade ||
+    x.username.localeCompare(y.username)
+  );
+}
+
+/**
  * Ranked leaderboard, computed live from predictions (admin client — predictions
  * across all users aren't RLS-readable). Every user appears (0 points by default),
  * so the board is populated from day one. `stage` restricts to one round's matches.
@@ -162,11 +182,7 @@ export async function getLeaderboard({
         isViewer: u.id === viewerUserId,
       };
     })
-    .sort(
-      (x, y) =>
-        y.totalPoints - x.totalPoints ||
-        x.username.localeCompare(y.username),
-    )
+    .sort(byRank)
     .map((r, i) => ({ ...r, rank: i + 1 }));
 
   // Mover arrows only on the all-time board (per product decision). Diff current
@@ -202,7 +218,8 @@ export async function getLeaderboard({
 /**
  * Every user's current all-time rank (userId → rank). Used to snapshot ranks
  * just before a match settles, so the board can show how that result moved
- * people. Same ordering as getLeaderboard (points desc, then username).
+ * people. Uses the same ordering as getLeaderboard (byRank) so the baseline and
+ * the live board never disagree on ties.
  */
 export async function getAllTimeRanks(): Promise<Map<string, number>> {
   const admin = createAdminClient();
@@ -212,25 +229,36 @@ export async function getAllTimeRanks(): Promise<Map<string, number>> {
       admin.from("users").select("id, username").range(from, to),
     ),
     fetchAll((from, to) =>
-      admin.from("predictions").select("user_id, points_earned").range(from, to),
+      admin
+        .from("predictions")
+        .select("user_id, points_earned, score_exact")
+        .range(from, to),
     ),
   ]);
 
-  const points = new Map<string, number>();
+  interface Agg { points: number; made: number; exact: number }
+  const agg = new Map<string, Agg>();
   for (const p of preds) {
-    points.set(p.user_id, (points.get(p.user_id) ?? 0) + (p.points_earned ?? 0));
+    const a = agg.get(p.user_id) ?? { points: 0, made: 0, exact: 0 };
+    a.points += p.points_earned ?? 0;
+    a.made += 1;
+    if (p.score_exact) a.exact += 1;
+    agg.set(p.user_id, a);
   }
 
   const ranks = new Map<string, number>();
   users
-    .map((u) => ({
-      userId: u.id,
-      username: u.username,
-      points: Math.round((points.get(u.id) ?? 0) * 10) / 10,
-    }))
-    .sort(
-      (x, y) => y.points - x.points || x.username.localeCompare(y.username),
-    )
+    .map((u) => {
+      const a = agg.get(u.id) ?? { points: 0, made: 0, exact: 0 };
+      return {
+        userId: u.id,
+        username: u.username,
+        totalPoints: Math.round(a.points * 10) / 10,
+        predictionsMade: a.made,
+        exactScores: a.exact,
+      };
+    })
+    .sort(byRank)
     .forEach((r, i) => ranks.set(r.userId, i + 1));
 
   return ranks;
@@ -311,11 +339,7 @@ export async function getGroupLeaderboard({
         movement: NEUTRAL,
       };
     })
-    .sort(
-      (x, y) =>
-        y.totalPoints - x.totalPoints ||
-        x.username.localeCompare(y.username),
-    )
+    .sort(byRank)
     .map((r, i) => ({ ...r, rank: i + 1 }));
 
   const viewer = ranked.find((r) => r.isViewer) ?? null;

@@ -187,14 +187,22 @@ export function MatchPredictionSheet({
           ? "Draw"
           : null;
 
+  // Once a penalty winner is chosen, fold the shootout bonus into the totals.
+  const withPen = isPens && penWinner !== null;
+  const sum1 = (a: number, b: number) => Math.round((a + b) * 10) / 10;
+
   const quickEstimateLine =
     quickPick == null
       ? "Tap to pick an outcome"
-      : `Correct outcome: ${tiers.quick} pts`;
+      : withPen
+        ? `Draw ${tiers.quick} + penalty ${tiers.penBonus} = ${sum1(tiers.quick, tiers.penBonus)} pts`
+        : `Correct outcome: ${tiers.quick} pts`;
 
   const scoreEstimateLine = !impliedLabel
     ? "Enter a scoreline"
-    : `${impliedLabel} · Exact ${tiers.exact} pts, outcome ${tiers.outcome} pts`;
+    : withPen
+      ? `${impliedLabel} · Exact ${sum1(tiers.exact, tiers.penBonus)} pts, outcome ${sum1(tiers.outcome, tiers.penBonus)} pts (incl. penalty)`
+      : `${impliedLabel} · Exact ${tiers.exact} pts, outcome ${tiers.outcome} pts`;
 
   return (
     <BottomSheet
