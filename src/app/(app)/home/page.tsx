@@ -11,6 +11,7 @@ import { getAwards } from "@/lib/awards";
 import { getGroupStandings } from "@/lib/standings";
 import { getCountryFlagSrc } from "@/lib/countries";
 import { stageLabel, isTbdTeams } from "@/lib/utils";
+import { isRoundOpen } from "@/lib/predict-window";
 
 function pts(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
@@ -28,12 +29,14 @@ export default async function HomePage() {
   ]);
 
   const now = Date.now();
-  // Skip knockout placeholders — the "next match" should be one you can actually predict.
+  // Skip knockout placeholders and not-yet-open rounds — the "next match" should
+  // be one you can actually predict right now.
   const nextMatch = feed.find(
     (m) =>
       m.status === "upcoming" &&
       new Date(m.kickoffUtc).getTime() > now &&
-      !isTbdTeams(m.homeCode, m.awayCode),
+      !isTbdTeams(m.homeCode, m.awayCode) &&
+      isRoundOpen(m.stage, feed),
   );
   const recent = feed
     .filter(

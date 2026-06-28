@@ -6,6 +6,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { FlagImage } from "@/components/ui/flag-image";
 import { getCountryFlagSrc } from "@/lib/countries";
 import { formatKickoffTime, stageLabel, isTbdTeams, cn } from "@/lib/utils";
+import { roundGateStage } from "@/lib/predict-window";
 import {
   MatchInsights,
   hasInsights,
@@ -22,6 +23,8 @@ interface MatchCardProps {
   /** Each team's results so far (already keyed by code upstream). */
   homeForm?: FormResult[];
   awayForm?: FormResult[];
+  /** False when this match's knockout round hasn't opened yet (previous round unfinished). */
+  roundOpen?: boolean;
 }
 
 /** Trim a one-decimal points value: 4.5 → "4.5", 20.0 → "20". */
@@ -62,12 +65,14 @@ export function MatchCard({
   standing = null,
   homeForm = [],
   awayForm = [],
+  roundOpen = true,
 }: MatchCardProps) {
   const teamsTbd = isTbdTeams(match.homeCode, match.awayCode);
   const predictable =
     match.status === "upcoming" &&
     new Date(match.kickoffUtc) > new Date() &&
-    !teamsTbd;
+    !teamsTbd &&
+    roundOpen;
   const interactive = predictable;
 
   // A team's own match never appears in its "results so far".
@@ -109,7 +114,11 @@ export function MatchCard({
 
       {/* Footer: state-dependent */}
       <div className="mt-4">
-        <CardFooter match={match} predictable={predictable} />
+        <CardFooter
+          match={match}
+          predictable={predictable}
+          roundOpen={roundOpen}
+        />
       </div>
     </>
   );
@@ -210,9 +219,11 @@ function MidColumn({ match }: { match: FeedMatch }) {
 function CardFooter({
   match,
   predictable,
+  roundOpen,
 }: {
   match: FeedMatch;
   predictable: boolean;
+  roundOpen: boolean;
 }) {
   // State 4 — live
   if (match.status === "live") {
@@ -266,6 +277,17 @@ function CardFooter({
         <p className="flex items-center justify-center gap-1.5 text-xs text-t3">
           <LockClosedIcon className="h-3.5 w-3.5" />
           Teams to be decided
+        </p>
+      );
+    }
+    // Round not open yet — teams may be known, but the previous round is still
+    // in progress (no concurrent predictions across rounds).
+    if (!roundOpen) {
+      const gate = roundGateStage(match.stage);
+      return (
+        <p className="flex items-center justify-center gap-1.5 text-xs text-t3">
+          <LockClosedIcon className="h-3.5 w-3.5" />
+          {gate ? `Opens after the ${stageLabel(gate)}` : "Locked"}
         </p>
       );
     }

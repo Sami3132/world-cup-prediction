@@ -6,11 +6,12 @@ import type { MatchStatus, PenWinner, Stage } from "./supabase/types";
  * Knockout bracket model for the Tables page.
  *
  * The `matches` table has no bracket-linking columns, so the tree adjacency is
- * defined here by FIFA match number. The 2026 World Cup runs a *fixed* bracket
- * (no redraws), and match numbers encode position with consecutive pairing —
- * confirmed by the official schedule (the Match 81 winner meets the Match 82
- * winner in the Round of 16). Numbering: group = 1–72, R32 = 73–88,
- * R16 = 89–96, QF = 97–100, SF = 101–102, third place = 103, final = 104.
+ * defined here. The 2026 World Cup runs a *fixed* bracket (no redraws). R32 rows
+ * carry their real FIFA match numbers (73–88) but the published bracket pairs
+ * them in a non-consecutive order (e.g. M73 meets M75, M74 meets M77), captured
+ * by R32_ORDER + PAIRINGS below. The R16–Final slots (89–104) are our own
+ * placeholder keys numbered top→bottom of the tree: R16 89–96, QF 97–100,
+ * SF 101–102, third place 103, final 104.
  *
  * Only the Round of 32 is seeded with real teams today; later rounds are filled
  * in two ways: (1) by overlaying any real later-round row whose `api_id` matches
@@ -26,12 +27,13 @@ const FINAL_NO = 104;
 /**
  * [parent, homeFeeder, awayFeeder] — the winners of `homeFeeder`/`awayFeeder`
  * advance into the home/away sides of `parent`. Ordered round by round so a
- * single forward pass propagates results correctly.
+ * single forward pass propagates results correctly. The R16 feeders follow the
+ * official (non-consecutive) 2026 bracket; QF onward are adjacent winners.
  */
 const PAIRINGS: ReadonlyArray<readonly [number, number, number]> = [
-  // Round of 16 ← Round of 32
-  [89, 73, 74], [90, 75, 76], [91, 77, 78], [92, 79, 80],
-  [93, 81, 82], [94, 83, 84], [95, 85, 86], [96, 87, 88],
+  // Round of 16 ← Round of 32 (published pairings, top → bottom)
+  [89, 74, 77], [90, 73, 75], [91, 83, 84], [92, 81, 82],
+  [93, 76, 78], [94, 79, 80], [95, 86, 88], [96, 85, 87],
   // Quarter-finals ← Round of 16
   [97, 89, 90], [98, 91, 92], [99, 93, 94], [100, 95, 96],
   // Semi-finals ← Quarter-finals
@@ -40,13 +42,16 @@ const PAIRINGS: ReadonlyArray<readonly [number, number, number]> = [
   [FINAL_NO, 101, 102],
 ];
 
+/** R32 leaf order, top → bottom of the tree (FIFA match numbers). */
+const R32_ORDER = [74, 77, 73, 75, 83, 84, 81, 82, 76, 78, 79, 80, 86, 88, 85, 87];
+
 /** Range helper (inclusive). */
 const range = (lo: number, hi: number): number[] =>
   Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
 
 /** Columns of the tree, left → right. The third-place node is rendered apart. */
 export const BRACKET_ROUNDS: ReadonlyArray<{ stage: Stage; matchNos: number[] }> = [
-  { stage: "r32", matchNos: range(73, 88) },
+  { stage: "r32", matchNos: R32_ORDER },
   { stage: "r16", matchNos: range(89, 96) },
   { stage: "qf", matchNos: range(97, 100) },
   { stage: "sf", matchNos: [101, 102] },

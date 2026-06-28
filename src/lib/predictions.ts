@@ -1,6 +1,8 @@
 import { createClient } from "./supabase/server";
 import { isKnockout } from "./scoring";
 import { isTbdTeams } from "./utils";
+import { isRoundOpen, roundGateStage } from "./predict-window";
+import { STAGE_LABELS } from "./countries";
 import type {
   PenWinner,
   PredictionMode,
@@ -57,6 +59,23 @@ export async function upsertPrediction(
       code: "teams_tbd",
       status: 409,
     };
+  }
+  // Round gating: a knockout round opens only once the previous round is fully
+  // settled — no concurrent predictions across rounds (even if teams are known).
+  const gate = roundGateStage(match.stage);
+  if (gate) {
+    const { data: prevMatches } = await supabase
+      .from("matches")
+      .select("stage, status")
+      .eq("stage", gate);
+    if (!isRoundOpen(match.stage, prevMatches ?? [])) {
+      return {
+        ok: false,
+        error: `Predictions open once the ${STAGE_LABELS[gate]} is finished`,
+        code: "round_locked",
+        status: 409,
+      };
+    }
   }
   if (match.status !== "upcoming" || new Date(match.kickoff_utc) <= new Date()) {
     return {

@@ -17,6 +17,7 @@ import {
 } from "./stage-filter";
 import { computeFormByTeam } from "./match-insights";
 import { formatKickoffDate, stageLabel } from "@/lib/utils";
+import { isRoundOpen } from "@/lib/predict-window";
 import type { FeedMatch, FeedPrediction } from "@/lib/matches";
 import type { GroupStanding } from "@/lib/standings";
 import type { Stage } from "@/lib/supabase/types";
@@ -47,6 +48,15 @@ export function MatchFeed({ initialMatches, standings }: MatchFeedProps) {
     [standings],
   );
   const formByTeam = useMemo(() => computeFormByTeam(matches), [matches]);
+
+  // Which gated knockout rounds are open (previous round fully finished). Other
+  // stages aren't round-gated, so they default to open.
+  const roundOpenByStage = useMemo(() => {
+    const gated: Stage[] = ["r16", "qf", "sf", "third_place", "final"];
+    return new Map<Stage, boolean>(
+      gated.map((s) => [s, isRoundOpen(s, matches)]),
+    );
+  }, [matches]);
 
   function insightsFor(m: FeedMatch) {
     return {
@@ -175,6 +185,7 @@ export function MatchFeed({ initialMatches, standings }: MatchFeedProps) {
                     key={m.id}
                     match={m}
                     onPredict={openSheet}
+                    roundOpen={roundOpenByStage.get(m.stage) ?? true}
                     {...insightsFor(m)}
                   />
                 ))}
