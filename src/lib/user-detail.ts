@@ -6,6 +6,7 @@ import { getPlayerCountryCode } from "./players";
 import type {
   AwardType,
   MatchStatus,
+  PenWinner,
   PredictionMode,
   PredictionResult,
   Stage,
@@ -24,9 +25,11 @@ export interface UserPredictionDetail {
   stage: Stage;
   groupLabel: string | null;
   status: MatchStatus;
-  /** Actual scoreline (current for live, 90-min for finished). */
+  /** Actual scoreline (current for live, final non-penalty for finished). */
   homeScore: number | null;
   awayScore: number | null;
+  /** Knockout shootout winner of the match (null for group / decisive). */
+  penaltyWinner: PenWinner | null;
   liveMinute: number | null;
   isSettled: boolean;
   // The user's pick.
@@ -34,6 +37,7 @@ export interface UserPredictionDetail {
   predictedResult: PredictionResult | null;
   predictedHome: number | null;
   predictedAway: number | null;
+  predictedPenWinner: PenWinner | null;
   pointsEarned: number | null;
   resultCorrect: boolean | null;
   scoreExact: boolean | null;
@@ -95,7 +99,7 @@ export async function getUserDetail(
       admin
         .from("matches")
         .select(
-          "id, home_team, home_code, home_flag, away_team, away_code, away_flag, kickoff_utc, stage, group_label, status, home_score, away_score, home_score_90, away_score_90, live_minute, is_settled",
+          "id, home_team, home_code, home_flag, away_team, away_code, away_flag, kickoff_utc, stage, group_label, status, home_score, away_score, home_score_90, away_score_90, penalty_winner, live_minute, is_settled",
         ),
       admin.from("predictions").select("*").eq("user_id", user.id),
       admin
@@ -127,15 +131,17 @@ export async function getUserDetail(
       stage: m.stage,
       groupLabel: m.group_label,
       status: m.status,
-      // Prefer the settled 90-min score for finished matches; fall back to live score.
-      homeScore: finished ? m.home_score_90 ?? m.home_score : m.home_score,
-      awayScore: finished ? m.away_score_90 ?? m.away_score : m.away_score,
+      // Finished: prefer the final non-penalty score (settle writes it to home_score).
+      homeScore: finished ? m.home_score ?? m.home_score_90 : m.home_score,
+      awayScore: finished ? m.away_score ?? m.away_score_90 : m.away_score,
+      penaltyWinner: m.penalty_winner,
       liveMinute: m.live_minute,
       isSettled: m.is_settled ?? false,
       mode: p.mode,
       predictedResult: p.predicted_result,
       predictedHome: p.predicted_home,
       predictedAway: p.predicted_away,
+      predictedPenWinner: p.predicted_pen_winner,
       pointsEarned: p.points_earned,
       resultCorrect: p.result_correct,
       scoreExact: p.score_exact,

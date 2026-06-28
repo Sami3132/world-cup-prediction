@@ -10,7 +10,7 @@ import { getLeaderboard } from "@/lib/leaderboard-read";
 import { getAwards } from "@/lib/awards";
 import { getGroupStandings } from "@/lib/standings";
 import { getCountryFlagSrc } from "@/lib/countries";
-import { stageLabel } from "@/lib/utils";
+import { stageLabel, isTbdTeams } from "@/lib/utils";
 
 function pts(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
@@ -28,8 +28,12 @@ export default async function HomePage() {
   ]);
 
   const now = Date.now();
+  // Skip knockout placeholders — the "next match" should be one you can actually predict.
   const nextMatch = feed.find(
-    (m) => m.status === "upcoming" && new Date(m.kickoffUtc).getTime() > now,
+    (m) =>
+      m.status === "upcoming" &&
+      new Date(m.kickoffUtc).getTime() > now &&
+      !isTbdTeams(m.homeCode, m.awayCode),
   );
   const recent = feed
     .filter(
@@ -112,9 +116,16 @@ export default async function HomePage() {
 
 function RecentResult({ match }: { match: FeedMatch }) {
   const p = match.prediction!;
-  const h = match.homeScore90 ?? match.homeScore ?? 0;
-  const a = match.awayScore90 ?? match.awayScore ?? 0;
+  // Final non-penalty score (settle writes it to home_score); 90' as a fallback.
+  const h = match.homeScore ?? match.homeScore90 ?? 0;
+  const a = match.awayScore ?? match.awayScore90 ?? 0;
   const earned = p.pointsEarned ?? 0;
+  const knockout = match.stage !== "group";
+  const pensCode = match.penaltyWinner
+    ? match.penaltyWinner === "home"
+      ? match.homeCode
+      : match.awayCode
+    : null;
 
   const label = p.scoreExact
     ? "Exact score"
@@ -128,14 +139,24 @@ function RecentResult({ match }: { match: FeedMatch }) {
       : "text-t3";
 
   // What the user predicted, in words.
+  const pickWinnerCode =
+    p.predictedPenWinner === "home"
+      ? match.homeCode
+      : p.predictedPenWinner === "away"
+        ? match.awayCode
+        : null;
   const pick =
     p.mode === "score"
-      ? `${p.predictedHome}–${p.predictedAway}`
+      ? knockout && p.predictedHome === p.predictedAway && pickWinnerCode
+        ? `${p.predictedHome}–${p.predictedAway} · penalties ${pickWinnerCode}`
+        : `${p.predictedHome}–${p.predictedAway}`
       : p.predictedResult === "home"
         ? `${match.homeCode} win`
         : p.predictedResult === "away"
           ? `${match.awayCode} win`
-          : "Draw";
+          : pickWinnerCode
+            ? `Draw · penalties ${pickWinnerCode}`
+            : "Draw";
 
   return (
     <div className="rounded-2xl border border-border-s bg-surface p-4">
@@ -159,6 +180,11 @@ function RecentResult({ match }: { match: FeedMatch }) {
             name={match.awayTeam}
             size={20}
           />
+          {pensCode && (
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-t3">
+              penalties {pensCode}
+            </span>
+          )}
         </div>
         <span
           className={`shrink-0 font-condensed text-base font-bold tabular-nums ${earned > 0 ? "text-accent" : "text-t3"}`}

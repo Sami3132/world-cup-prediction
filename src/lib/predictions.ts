@@ -1,5 +1,11 @@
 import { createClient } from "./supabase/server";
-import type { PredictionMode, PredictionResult } from "./supabase/types";
+import { isKnockout } from "./scoring";
+import { isTbdTeams } from "./utils";
+import type {
+  PenWinner,
+  PredictionMode,
+  PredictionResult,
+} from "./supabase/types";
 
 export interface PredictionInput {
   matchId: string;
@@ -7,7 +13,12 @@ export interface PredictionInput {
   predictedResult?: PredictionResult | null;
   predictedHome?: number | null;
   predictedAway?: number | null;
+  /** Knockout-only shootout pick; persisted only when the prediction means "penalties". */
+  predictedPenWinner?: PenWinner | null;
 }
+
+const normPenWinner = (v: unknown): PenWinner | null =>
+  v === "home" || v === "away" ? v : null;
 
 export type PredictionResultType =
   | { ok: true }
@@ -31,12 +42,21 @@ export async function upsertPrediction(
 
   const { data: match } = await supabase
     .from("matches")
-    .select("id, status, kickoff_utc")
+    .select("id, status, kickoff_utc, stage, home_code, away_code")
     .eq("id", input.matchId)
     .maybeSingle();
 
   if (!match) {
     return { ok: false, error: "Match not found", code: "not_found", status: 404 };
+  }
+  // Knockout placeholders (teams not yet decided) can't be predicted.
+  if (isTbdTeams(match.home_code, match.away_code)) {
+    return {
+      ok: false,
+      error: "Teams aren't decided yet — you can't predict this match",
+      code: "teams_tbd",
+      status: 409,
+    };
   }
   if (match.status !== "upcoming" || new Date(match.kickoff_utc) <= new Date()) {
     return {
@@ -47,6 +67,9 @@ export async function upsertPrediction(
     };
   }
 
+  const knockout = isKnockout(match.stage);
+  const penPick = normPenWinner(input.predictedPenWinner);
+
   // Normalize fields to satisfy the DB CHECK (quick → result only; score → scores only).
   let row: {
     user_id: string;
@@ -55,6 +78,7 @@ export async function upsertPrediction(
     predicted_result: PredictionResult | null;
     predicted_home: number | null;
     predicted_away: number | null;
+    predicted_pen_winner: PenWinner | null;
   };
 
   if (input.mode === "quick") {
@@ -65,6 +89,8 @@ export async function upsertPrediction(
     ) {
       return { ok: false, error: "Pick an outcome", code: "invalid", status: 400 };
     }
+    // "draw" on a knockout match means "goes to penalties" — the only case a pen pick sticks.
+    const isPenalties = knockout && input.predictedResult === "draw";
     row = {
       user_id: userId,
       match_id: input.matchId,
@@ -72,6 +98,7 @@ export async function upsertPrediction(
       predicted_result: input.predictedResult,
       predicted_home: null,
       predicted_away: null,
+      predicted_pen_winner: isPenalties ? penPick : null,
     };
   } else {
     const h = input.predictedHome;
@@ -91,6 +118,8 @@ export async function upsertPrediction(
         status: 400,
       };
     }
+    // A level scoreline on a knockout match implies penalties — the only case a pen pick sticks.
+    const isPenalties = knockout && (h as number) === (a as number);
     row = {
       user_id: userId,
       match_id: input.matchId,
@@ -98,6 +127,7 @@ export async function upsertPrediction(
       predicted_result: null,
       predicted_home: h as number,
       predicted_away: a as number,
+      predicted_pen_winner: isPenalties ? penPick : null,
     };
   }
 

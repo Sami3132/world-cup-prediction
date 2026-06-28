@@ -6,9 +6,17 @@ import { settleMatch } from "@/lib/settle";
 const bodySchema = z.object({
   home_score: z.number().int().min(0).max(99),
   away_score: z.number().int().min(0).max(99),
+  // Knockout-only — ignored for the group stage.
+  went_to_extra_time: z.boolean().optional(),
+  home_score_120: z.number().int().min(0).max(99).nullish(),
+  away_score_120: z.number().int().min(0).max(99).nullish(),
+  penalty_winner: z.enum(["home", "away"]).nullish(),
 });
 
-/** POST /api/admin/matches/[id]/result — admin enters a 90-min result; settles the match. */
+/**
+ * POST /api/admin/matches/[id]/result — admin enters a result; settles the match.
+ * Group stage takes a 90-min score; knockout adds extra-time / penalty fields (spec §5.6).
+ */
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -24,7 +32,14 @@ export async function POST(
     return NextResponse.json({ error: "Invalid score" }, { status: 400 });
   }
 
-  const result = await settleMatch(id, parsed.data.home_score, parsed.data.away_score);
+  const result = await settleMatch(id, {
+    home90: parsed.data.home_score,
+    away90: parsed.data.away_score,
+    wentToExtraTime: parsed.data.went_to_extra_time,
+    home120: parsed.data.home_score_120 ?? null,
+    away120: parsed.data.away_score_120 ?? null,
+    penaltyWinner: parsed.data.penalty_winner ?? null,
+  });
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }

@@ -2,11 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { PencilSquareIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/button";
 import { FlagImage } from "@/components/ui/flag-image";
 import { MatchPredictionSheet } from "@/components/match/match-prediction-sheet";
+import { predictionLabel } from "@/components/match/match-card";
 import { computeFormByTeam } from "@/components/match/match-insights";
-import { stageLabel, formatTimeUntil, formatKickoffTime } from "@/lib/utils";
+import { stageLabel, formatTimeUntil, formatKickoffTime, isTbdTeams } from "@/lib/utils";
 import { getCountryFlagSrc } from "@/lib/countries";
 import type { FeedMatch } from "@/lib/matches";
 import type { GroupStanding } from "@/lib/standings";
@@ -40,6 +42,7 @@ export function NextMatchCard({
 
   const countdown = formatTimeUntil(match.kickoffUtc) ?? "kicking off";
   const predicted = match.prediction;
+  const teamsTbd = isTbdTeams(match.homeCode, match.awayCode);
 
   return (
     <>
@@ -52,12 +55,26 @@ export function NextMatchCard({
           <span className="font-condensed text-lg font-bold text-t3">vs</span>
           <Team code={match.awayCode} flag={match.awayFlag} name={match.awayTeam} />
         </div>
-        <Button fullWidth onClick={() => setOpen(true)}>
-          {predicted ? "Edit prediction" : "Predict now"}
-        </Button>
-        <p className="mt-2 text-center text-xs text-t3">
-          Locks at {formatKickoffTime(match.kickoffUtc)}
-        </p>
+        {teamsTbd ? (
+          <p className="rounded-xl border border-dashed border-border bg-s2/40 py-3 text-center text-sm text-t2">
+            Teams to be decided — check back once the matchup is set.
+          </p>
+        ) : (
+          <>
+            {predicted && (
+              <div className="mb-3 flex items-center justify-center gap-2 rounded-xl border border-border bg-s2/60 py-2 text-sm font-semibold text-text">
+                <PencilSquareIcon className="h-4 w-4 text-t2" />
+                <span>{predictionLabel(match, predicted)}</span>
+              </div>
+            )}
+            <Button fullWidth onClick={() => setOpen(true)}>
+              {predicted ? "Edit prediction" : "Predict now"}
+            </Button>
+            <p className="mt-2 text-center text-xs text-t3">
+              Locks at {formatKickoffTime(match.kickoffUtc)}
+            </p>
+          </>
+        )}
       </div>
 
       <MatchPredictionSheet

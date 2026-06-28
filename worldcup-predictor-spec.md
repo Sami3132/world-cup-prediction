@@ -17,7 +17,8 @@ A mobile-first web application for predicting the 2026 FIFA World Cup. Users pre
 - Any user can join at any time — even during the Final — and predict any match that has not yet kicked off
 - Predictions lock exactly at match kickoff time
 - Two prediction modes: Quick (W/D/L, 5 pts) and Score (exact scoreline, risk/reward)
-- Score predictions are judged on 90-minute scores only — extra time and penalties do not change the score for prediction purposes
+- **Group stage:** score predictions are judged on 90-minute scores only — extra time and penalties do not apply (there is none)
+- **Knockout stage (R32 onward):** matches can end in 90', extra time (120'), or penalties. Predictions are judged on the **final non-penalty score** (120' if extra time was played, else 90'), where a `Draw` means "goes to penalties", plus an optional penalty-winner bonus. Full rules in §5.6
 - Tournament award predictions lock when the last Round of 16 match ends
 - Points scale via stage multipliers in knockout rounds
 
@@ -326,7 +327,7 @@ CREATE TABLE public.predictions (
 CREATE TABLE public.award_predictions (
   id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id         UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
-  award_type      TEXT NOT NULL CHECK (award_type IN ('winner','golden_boot','top_assist','golden_glove','best_young')),
+  award_type      TEXT NOT NULL CHECK (award_type IN ('winner','best_player','golden_boot','top_assist','golden_glove','best_young')),
   -- For 'winner': FIFA country code (e.g. 'BRA')
   -- For player awards: player name string (e.g. "Kylian Mbappé")
   predicted_value TEXT NOT NULL,
@@ -339,6 +340,7 @@ CREATE TABLE public.award_predictions (
 
 -- Award points reference (enforced in application logic, not DB):
 -- winner: 50 pts
+-- best_player: 50 pts   (Golden Ball — added 2026-06-28)
 -- golden_boot: 25 pts
 -- top_assist: 20 pts
 -- golden_glove: 15 pts
@@ -451,6 +453,7 @@ export const STAGE_MULTIPLIERS: Record<string, number> = {
 
 export const AWARD_POINTS: Record<string, number> = {
   winner:       50,
+  best_player:  50,
   golden_boot:  25,
   top_assist:   20,
   golden_glove: 15,
@@ -588,6 +591,97 @@ export async function rebuildLeaderboardCache(supabaseAdmin: SupabaseClient) {
   }
 }
 ```
+
+---
+
+## 5.6 Knockout Stage Predictions & Scoring (R32 onward) — agreed 2026-06-28
+
+> Applies **only** to stages `r32 / r16 / qf / sf / third_place / final`. The group stage is
+> **completely unchanged** (still 90-minute H/D/A and the existing base points). This section was
+> designed and signed off on 2026-06-28; the build is planned but not yet implemented.
+
+### Why knockout is different
+
+Every knockout match has a winner, so a "draw" is never a *final* outcome — what would be a draw
+is really **"the match went to a penalty shootout"** (still level after extra time). Knockout
+predictions are judged on the **final non-penalty score**: the score after **120'** if extra time
+was played, else after **90'**. Penalties never change the scoreline used for scoring.
+
+Each knockout match resolves to exactly one **outcome**:
+
+- **Home win** — home leads on the final non-penalty score
+- **Away win** — away leads on the final non-penalty score
+- **Penalties** — level on the final non-penalty score → decided by shootout
+
+### Quick mode (knockout)
+
+Pick **exactly one** mutually-exclusive option: `Home win` / `Draw` / `Away win` — the **same
+labels as the group stage**, kept deliberately so players aren't confused. On a knockout match a
+`Draw` means the game is level after extra time and **goes to penalties**. The picks are exclusive
+on the regulation+ET state — there is no overlap. When `Draw` is picked the player may **also** name
+the **penalty winner** for a bonus.
+
+A **Penalty winner** box (optional bonus) is shown on every knockout match but is **locked /
+non-interactive** until the prediction is a `Draw` (quick) or a level score (score mode), with copy
+explaining that only a draw goes to penalties — so players see the bonus up front rather than
+discovering it only after choosing Draw.
+
+**Internally** the existing `predicted_result = 'draw'` value carries "goes to penalties" on
+knockout matches (no enum change). The penalty-winner sub-pick is stored in a new
+`predicted_pen_winner` column (`'home' | 'away' | null`).
+
+### Score mode (knockout)
+
+Enter a scoreline, judged against the final non-penalty score. The scoreline **is** the outcome
+prediction:
+
+- decisive score (e.g. 2–1) ⇒ "settled in play, this team through"
+- level score (e.g. 1–1) ⇒ "goes to penalties" ⇒ the penalty-winner bonus box activates
+
+### The exclusivity rule (signed off)
+
+Picking a team to **win** scores **0** if that team only advances via penalties. To score on a
+shootout match the user must pick `Draw` (quick) or a level score (score mode). Calling
+penalties correctly scores the base on its own; naming the penalty winner adds the bonus on top.
+The penalty-winner bonus is available **only** to those who predicted penalties.
+
+### Points (base × stage multiplier — same multipliers as group)
+
+Base points reuse the current live values in `src/lib/scoring.ts`
+(`QUICK_CORRECT = 3`, `SCORE_EXACT = 10`, `SCORE_OUTCOME = 2`; **note:** these differ from the
+older table in §5.3, which is stale). New base value: `PEN_BONUS = 3`.
+
+| Mode | Condition | Base |
+|---|---|---|
+| Quick | Correct outcome (incl. correctly calling "Penalties") | 3 |
+| Quick / Score | + named the penalty winner correctly (penalties only) | +3 |
+| Score | Exact final non-penalty scoreline | 10 |
+| Score | Right outcome, wrong score | 2 |
+
+**Worked examples (R32, ×1.5):**
+
+| Prediction | Actual | Points |
+|---|---|---|
+| Quick "Home win" | Home win 2–0 | 3 × 1.5 = **4.5** |
+| Quick "Home win" | 1–1, home win on pens | **0** (advanced only via pens) |
+| Quick "Draw" only | 1–1 → pens | 3 × 1.5 = **4.5** |
+| Quick "Draw" + home as penalty winner | 1–1, home win pens | (3+3) × 1.5 = **9.0** |
+| Score "2–1" | Final 2–1 | 10 × 1.5 = **15.0** |
+| Score "1–1" + home penalty winner | 1–1, home win pens | (10 exact + 3 bonus) × 1.5 = **19.5** |
+| Score "1–1" + away penalty winner | 1–1, home win pens | 10 × 1.5 = **15.0** (exact score, bonus missed) |
+
+### Data model additions
+
+- **`matches`**: a way to record the final non-penalty score for knockout (the existing
+  `home_score_90 / away_score_90` keep their 90' meaning; add `home_score_120 / away_score_120`
+  nullable, plus `went_to_extra_time` and `penalty_winner` `('home'|'away'|null)`). Scoring uses
+  120' values when present, else 90'.
+- **`predictions`**: add `predicted_pen_winner TEXT CHECK (predicted_pen_winner IN ('home','away'))`,
+  nullable.
+- **`/admin/results`**: knockout rows gain "went to extra time?", a 120' score, and a
+  penalty-winner picker; group rows are unchanged.
+- **`calculatePredictionPoints`** branches on whether the stage is knockout and consumes the new
+  fields + `PEN_BONUS`.
 
 ---
 

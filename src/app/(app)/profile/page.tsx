@@ -54,7 +54,7 @@ export default async function ProfilePage() {
           />
           <div className="min-w-0">
             <h2 className="truncate font-condensed text-2xl font-bold uppercase tracking-tight">
-              @{user.username}
+              {user.username}
             </h2>
             <p className="mt-0.5 flex items-center gap-1.5 text-sm text-t2">
               <FlagImage

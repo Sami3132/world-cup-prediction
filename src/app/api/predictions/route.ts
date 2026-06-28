@@ -9,6 +9,7 @@ const bodySchema = z.object({
   predicted_result: z.enum(["home", "draw", "away"]).nullish(),
   predicted_home: z.number().int().min(0).max(20).nullish(),
   predicted_away: z.number().int().min(0).max(20).nullish(),
+  predicted_pen_winner: z.enum(["home", "away"]).nullish(),
 });
 
 /** POST /api/predictions — create or update the user's prediction (upsert). */
@@ -29,6 +30,7 @@ export async function POST(request: NextRequest) {
     predictedResult: parsed.data.predicted_result ?? null,
     predictedHome: parsed.data.predicted_home ?? null,
     predictedAway: parsed.data.predicted_away ?? null,
+    predictedPenWinner: parsed.data.predicted_pen_winner ?? null,
   });
 
   if (!result.ok) {

@@ -21,14 +21,25 @@ function fmtPts(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
 }
 
-/** "Brazil win" / "Draw" / "USA win" or "2–1" for the user's pick. */
+/** "BRA win" / "Draw" / "Draw · penalties BRA" / "2–1" / "1–1 · penalties BRA" for the pick. */
 function pickLabel(p: UserPredictionDetail): string {
+  const knockout = p.stage !== "group";
+  const winnerCode =
+    p.predictedPenWinner === "home"
+      ? p.homeCode
+      : p.predictedPenWinner === "away"
+        ? p.awayCode
+        : null;
+
   if (p.mode === "score") {
-    return `${p.predictedHome}–${p.predictedAway}`;
+    const score = `${p.predictedHome}–${p.predictedAway}`;
+    return knockout && p.predictedHome === p.predictedAway && winnerCode
+      ? `${score} · penalties ${winnerCode}`
+      : score;
   }
   if (p.predictedResult === "home") return `${p.homeCode} win`;
   if (p.predictedResult === "away") return `${p.awayCode} win`;
-  return "Draw";
+  return winnerCode ? `Draw · penalties ${winnerCode}` : "Draw";
 }
 
 function PredictionRow({ p }: { p: UserPredictionDetail }) {
@@ -85,6 +96,11 @@ function PredictionRow({ p }: { p: UserPredictionDetail }) {
             name={p.awayTeam}
             size={18}
           />
+          {p.penaltyWinner && (
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-t3">
+              penalties {p.penaltyWinner === "home" ? p.homeCode : p.awayCode}
+            </span>
+          )}
         </div>
         <div className="mt-1 text-xs text-t2">
           Picked{" "}
@@ -153,7 +169,7 @@ export function UserDetailSheet({
     <BottomSheet
       open={userId != null}
       onClose={onClose}
-      ariaLabel={headUsername ? `@${headUsername} profile` : "User profile"}
+      ariaLabel={headUsername ? `${headUsername} profile` : "User profile"}
     >
       {/* Header */}
       <div className="flex items-center gap-3">
@@ -166,7 +182,7 @@ export function UserDetailSheet({
         />
         <div className="min-w-0">
           <h2 className="truncate font-condensed text-xl font-bold uppercase tracking-tight text-text">
-            @{headUsername}
+            {headUsername}
           </h2>
           {headCountry && (
             <p className="truncate text-xs text-t2">

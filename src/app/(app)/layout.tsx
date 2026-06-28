@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { BottomNav } from "@/components/layout/bottom-nav";
+import { KnockoutAnnouncement } from "@/components/announcements/knockout-announcement";
 import { getAuthUser, getCurrentUser } from "@/lib/auth";
 
 /**
@@ -20,6 +21,7 @@ export default async function AppLayout({
   return (
     <div className="min-h-dvh pb-[calc(56px+env(safe-area-inset-bottom))]">
       {children}
+      <KnockoutAnnouncement />
       <BottomNav />
     </div>
   );

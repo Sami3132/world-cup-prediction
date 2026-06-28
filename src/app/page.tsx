@@ -307,7 +307,7 @@ function LeaderboardPeek() {
                   className="rounded"
                 />
                 <span className="flex-1 truncate text-sm font-medium">
-                  @{r.username}
+                  {r.username}
                 </span>
                 <span className="font-score text-lg font-extrabold tabular-nums text-accent">
                   {fmtPts(r.totalPoints)}

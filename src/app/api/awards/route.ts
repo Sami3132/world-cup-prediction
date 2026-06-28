@@ -1,16 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
-import { upsertAward } from "@/lib/awards";
+import { upsertAward, AWARD_DEFS } from "@/lib/awards";
+
+// Derive valid award types from the single source of truth so adding an award
+// (e.g. best_player) can't silently fail validation here.
+const AWARD_TYPES = AWARD_DEFS.map((d) => d.type) as [string, ...string[]];
 
 const bodySchema = z.object({
-  award_type: z.enum([
-    "winner",
-    "golden_boot",
-    "top_assist",
-    "golden_glove",
-    "best_young",
-  ]),
+  award_type: z.enum(AWARD_TYPES),
   predicted_value: z.string().trim().min(1).max(80),
 });
 

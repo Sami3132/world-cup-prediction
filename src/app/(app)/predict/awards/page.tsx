@@ -36,7 +36,7 @@ export default async function AwardsPage() {
           </div>
         ) : (
           <p className="mt-4 text-sm text-t2">
-            Make your five award picks. Each saves on its own — and the earlier you
+            Make your award picks. Each saves on its own — and the earlier you
             call it, the more it&apos;s worth. {stageBlurb}
           </p>
         )}

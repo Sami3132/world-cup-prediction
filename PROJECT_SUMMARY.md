@@ -203,6 +203,40 @@ handlers, the remaining `components/{match,leaderboard,groups,awards,profile,onb
 
 ## 8. Build log (newest first)
 
+- **2026-06-28** — **Round-of-32 "new stage" announcement popup.** New centered `Modal` primitive
+  (`components/ui/modal.tsx` — portal + scrim + Escape + scroll-lock + scale/fade, the bottom-anchored
+  `BottomSheet`'s sibling) and `components/announcements/knockout-announcement.tsx`: a celebratory R32
+  modal that **auto-opens once per device** (gated on `localStorage` key `wc-r32-intro-seen-v1`) and
+  never again after any close (X / Let's-go / scrim / Esc all mark it read). A floating circular info
+  FAB on the lower right, **above the bottom nav** (`bottom-[calc(56px+env(safe-area-inset-bottom)+1rem)]`),
+  reopens it anytime. Copy covers extra time → penalties, the Draw=penalties outcome, the optional
+  penalty-winner bonus, the team-win-on-pens caveat, and the ×1.5 R32 multiplier (pulled live from
+  `STAGE_MULTIPLIERS`). Mounted in `(app)/layout.tsx` so it spans all app pages; separate from the
+  existing top-bar "About game" modal. No DB/migration — pure client. `tsc` + `build` green.
+
+- **2026-06-28** — **Knockout prediction & scoring built** (`tsc` + `npm run build` green; **migration
+  0004 still needs to be run on the live DB**, like 0003). Round of 32 onward, matches can end in
+  90'/120'/penalties, so the prediction model gains a third outcome and a penalty bonus. Landed across
+  the migration + `types.ts`, `scoring.ts` (`PEN_BONUS=3`, `isKnockout`, reworked
+  `calculatePredictionPoints` to judge on a resolved final non-penalty score + `penalty_winner`),
+  `settle.ts` (new `SettleInput` object with ET/penalty fields + validation), `predictions.ts`
+  (normalizes `predicted_pen_winner`), both API routes, `/admin/results` (+ `result-entry-list` ET
+  checkbox / 120' score / penalty-winner picker), the prediction sheet (outcome stays **"Draw"** to
+  match the group stage + an always-visible **Penalty winner** box that stays locked until Draw / a
+  level score is picked, with copy explaining the optional bonus), and the display layer (`matches.ts`
+  feed, `match-card`, `user-detail` + sheet, `/home` recent results all show "Draw · penalties CODE"
+  / "penalties CODE"). **Agreed rules** (full detail in spec **§5.6**): knockout predictions are judged on
+  the **final non-penalty score** (120' if extra time, else 90'); Quick mode picks one mutually-exclusive
+  outcome `Home win / Away win / Penalties` (the "Penalties" pick reuses `predicted_result = 'draw'`
+  internally + relabels in UI); picking a team to *win* scores **0** if they only advance on pens
+  (clean exclusive model — signed off); Score mode enters a scoreline judged on the final non-penalty
+  score, a level score implying penalties. Penalty-shootout-winner is an optional **bonus** (base
+  `PEN_BONUS = 3` × multiplier) available **only** to those who predicted penalties. Base points reuse
+  the current live values (`QUICK_CORRECT = 3`, `SCORE_EXACT = 10`, `SCORE_OUTCOME = 2`). **Planned
+  build touches:** a migration (matches: `home_score_120 / away_score_120 / went_to_extra_time /
+  penalty_winner`; predictions: `predicted_pen_winner`) + `types.ts`, `scoring.ts`, `settle.ts`,
+  `predictions.ts`, `/admin/results` (+ its API), and the prediction sheet UI. Group stage is unchanged.
+
 - **2026-06-22** — **Stable prediction sheet + table selector/search.** (1) `BottomSheet` gained a
   `height` prop (cn-merged, defaults to `max-h-[92dvh]`). The prediction sheet now uses a **fixed
   `h-[85dvh]`** with its inner content a `flex h-full flex-col` and the Confirm footer pinned via
@@ -514,6 +548,7 @@ Phased so each step is independently shippable and buildable. Check items off as
 
 | Decision | Rationale |
 |---|---|
+| **Knockout = clean exclusive outcome model** (`Home win / Away win / Penalties`, judged on final non-penalty score; team-win pick = 0 if they only win on pens; pen-winner is a bonus only for penalties-pickers) — signed off 2026-06-28 | Knockout matches always have a winner, so "draw" becomes "goes to penalties". An exclusive model has no overlapping picks and extends the group-stage H/D/A cleanly; "who advances" was rejected as too coarse (no place for the shootout bonus). Full rules in spec §5.6. |
 | **Kickoff theme** (dark green/gold duotone, single theme) over Stadium (light) / Pitch Night (minimal) | User wanted "clean, fun, modern, mobile-first". Keeps the spec's dark base (flags pop) + adds the engine's recommended vibrant energy. Single theme = faster, sharper, no double contrast testing. |
 | **Kept Barlow / Barlow Condensed** | Both the spec and the `ui-ux-pro-max` engine independently picked it as the canonical sports/competition pairing; it's characterful (passes the anti-slop test). |
 | **Dropped purple** despite engine offering it | `frontend-design` flags purple gradients as the #1 AI-slop cliché. |

@@ -9,6 +9,7 @@ import { usePredictionPrefs } from "@/stores/prediction-prefs";
 import {
   STAGE_MULTIPLIERS,
   getResult,
+  isKnockout,
   pointTiers,
 } from "@/lib/scoring";
 import {
@@ -23,7 +24,11 @@ import {
 } from "./match-insights";
 import type { FeedMatch, FeedPrediction } from "@/lib/matches";
 import type { GroupStanding } from "@/lib/standings";
-import type { PredictionMode, PredictionResult } from "@/lib/supabase/types";
+import type {
+  PenWinner,
+  PredictionMode,
+  PredictionResult,
+} from "@/lib/supabase/types";
 
 interface MatchPredictionSheetProps {
   match: FeedMatch | null;
@@ -53,6 +58,7 @@ export function MatchPredictionSheet({
   const { preferredMode, setPreferredMode } = usePredictionPrefs();
   const [mode, setMode] = useState<PredictionMode>("quick");
   const [quickPick, setQuickPick] = useState<PredictionResult | null>(null);
+  const [penWinner, setPenWinner] = useState<PenWinner | null>(null);
   const [home, setHome] = useState("");
   const [away, setAway] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -66,11 +72,13 @@ export function MatchPredictionSheet({
     if (existing) {
       setMode(existing.mode);
       setQuickPick(existing.predictedResult);
+      setPenWinner(existing.predictedPenWinner);
       setHome(existing.predictedHome?.toString() ?? "");
       setAway(existing.predictedAway?.toString() ?? "");
     } else {
       setMode(preferredMode);
       setQuickPick(null);
+      setPenWinner(null);
       setHome("");
       setAway("");
     }
@@ -83,13 +91,23 @@ export function MatchPredictionSheet({
 
   const tiers = pointTiers(match.stage);
   const multiplier = STAGE_MULTIPLIERS[match.stage] ?? 1;
+  const knockout = isKnockout(match.stage);
 
   const scoreValid = home !== "" && away !== "";
   const canSubmit = mode === "quick" ? quickPick !== null : scoreValid;
 
+  // "Penalties" = quick "draw" pick, or a level scoreline — knockout only.
+  const scoreLevel = scoreValid && parseInt(home, 10) === parseInt(away, 10);
+  const isPens =
+    knockout &&
+    (mode === "quick" ? quickPick === "draw" : scoreLevel);
+  // The shootout pick only travels when the prediction actually means penalties.
+  const penToSend = isPens ? penWinner : null;
+
   function switchMode(next: PredictionMode) {
     setMode(next);
     setPreferredMode(next);
+    setPenWinner(null);
     setError(null);
   }
 
@@ -100,12 +118,18 @@ export function MatchPredictionSheet({
 
     const payload =
       mode === "quick"
-        ? { match_id: match.id, mode, predicted_result: quickPick }
+        ? {
+            match_id: match.id,
+            mode,
+            predicted_result: quickPick,
+            predicted_pen_winner: penToSend,
+          }
         : {
             match_id: match.id,
             mode,
             predicted_home: parseInt(home, 10),
             predicted_away: parseInt(away, 10),
+            predicted_pen_winner: penToSend,
           };
 
     try {
@@ -127,6 +151,7 @@ export function MatchPredictionSheet({
               predictedResult: quickPick,
               predictedHome: null,
               predictedAway: null,
+              predictedPenWinner: penToSend,
               pointsEarned: null,
               resultCorrect: null,
               scoreExact: null,
@@ -136,6 +161,7 @@ export function MatchPredictionSheet({
               predictedResult: null,
               predictedHome: parseInt(home, 10),
               predictedAway: parseInt(away, 10),
+              predictedPenWinner: penToSend,
               pointsEarned: null,
               resultCorrect: null,
               scoreExact: null,
@@ -160,6 +186,15 @@ export function MatchPredictionSheet({
         : impliedResult === "draw"
           ? "Draw"
           : null;
+
+  const quickEstimateLine =
+    quickPick == null
+      ? "Tap to pick an outcome"
+      : `Correct outcome: ${tiers.quick} pts`;
+
+  const scoreEstimateLine = !impliedLabel
+    ? "Enter a scoreline"
+    : `${impliedLabel} · Exact ${tiers.exact} pts, outcome ${tiers.outcome} pts`;
 
   return (
     <BottomSheet
@@ -244,15 +279,6 @@ export function MatchPredictionSheet({
                 onClick={() => setQuickPick("away")}
               />
             </div>
-            <PointEstimate
-              line={
-                quickPick
-                  ? `Correct outcome: ${tiers.quick} pts`
-                  : "Tap to pick an outcome"
-              }
-              multiplier={multiplier}
-              show={quickPick !== null}
-            />
           </div>
         ) : (
           <div className="mt-4">
@@ -269,17 +295,34 @@ export function MatchPredictionSheet({
                 label={match.awayCode}
               />
             </div>
-            <PointEstimate
-              line={
-                impliedLabel
-                  ? `${impliedLabel} · Exact ${tiers.exact} pts, outcome ${tiers.outcome} pts`
-                  : "Enter a scoreline"
-              }
-              multiplier={multiplier}
-              show={scoreValid}
-            />
+            {knockout && (
+              <p className="mt-2 text-center text-xs text-t3">
+                Final score after extra time — a level game is decided on penalties.
+              </p>
+            )}
           </div>
         )}
+
+        {/* Penalty winner — knockout only; always shown, locked until a Draw is predicted. */}
+        {knockout && (
+          <PenWinnerBox
+            enabled={isPens}
+            mode={mode}
+            homeTeam={match.homeTeam}
+            homeCode={match.homeCode}
+            awayTeam={match.awayTeam}
+            awayCode={match.awayCode}
+            value={penWinner}
+            onChange={setPenWinner}
+            bonus={tiers.penBonus}
+          />
+        )}
+
+        <PointEstimate
+          line={mode === "quick" ? quickEstimateLine : scoreEstimateLine}
+          multiplier={multiplier}
+          show={mode === "quick" ? quickPick !== null : scoreValid}
+        />
 
         {error && (
           <p role="alert" className="mt-3 text-center text-sm text-danger">
@@ -371,6 +414,87 @@ function PointEstimate({
       {show && (
         <p className="mt-0.5 text-xs text-t3">Stage ×{multiplier} applied</p>
       )}
+    </div>
+  );
+}
+
+/**
+ * Optional penalty-winner bonus pick (knockout only). Always rendered so players see it
+ * up front; interactive only when the prediction is a Draw (quick) or a level score (score),
+ * since only a draw goes to penalties. Tapping the selected option again clears it.
+ */
+function PenWinnerBox({
+  enabled,
+  mode,
+  homeTeam,
+  homeCode,
+  awayTeam,
+  awayCode,
+  value,
+  onChange,
+  bonus,
+}: {
+  enabled: boolean;
+  mode: PredictionMode;
+  homeTeam: string;
+  homeCode: string;
+  awayTeam: string;
+  awayCode: string;
+  value: PenWinner | null;
+  onChange: (v: PenWinner | null) => void;
+  bonus: number;
+}) {
+  const opts: { side: PenWinner; team: string; code: string }[] = [
+    { side: "home", team: homeTeam, code: homeCode },
+    { side: "away", team: awayTeam, code: awayCode },
+  ];
+  const help = enabled
+    ? `A draw goes to penalties — pick who wins for +${bonus} bonus pts.`
+    : mode === "quick"
+      ? "Only a draw goes to penalties. Pick Draw above to choose a winner."
+      : "Only a draw goes to penalties. Enter a level score to choose a winner.";
+
+  return (
+    <div
+      className={`mt-4 rounded-xl border p-3 ${
+        enabled ? "border-border-s bg-surface" : "border-border bg-surface/50"
+      }`}
+    >
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <p className="text-xs font-semibold uppercase tracking-wide text-t3">
+          Penalty winner
+        </p>
+        <span className="text-[10px] font-semibold uppercase tracking-wide text-t3">
+          optional bonus
+        </span>
+      </div>
+      <p className={`mb-2 text-xs ${enabled ? "text-t2" : "text-t3"}`}>{help}</p>
+      <div className="grid grid-cols-2 gap-2">
+        {opts.map((o) => {
+          const selected = enabled && value === o.side;
+          return (
+            <button
+              key={o.side}
+              type="button"
+              disabled={!enabled}
+              aria-pressed={selected}
+              onClick={() => onChange(selected ? null : o.side)}
+              className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border px-2 transition-colors ${
+                selected
+                  ? "border-accent bg-accent-dim text-accent"
+                  : enabled
+                    ? "border-border-s bg-s2 text-text hover:bg-s3"
+                    : "cursor-not-allowed border-border bg-s2/40 text-t3"
+              }`}
+            >
+              <span className="font-condensed text-sm font-bold uppercase">
+                {o.code}
+              </span>
+              <span className="truncate text-xs">{o.team}</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

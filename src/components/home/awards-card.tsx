@@ -7,9 +7,10 @@ import {
 } from "@heroicons/react/24/solid";
 import { AWARD_POINTS } from "@/lib/scoring";
 
-/** The five awards in display order, with short labels for the chip row. */
+/** The awards in display order, with short labels for the chip row. */
 const AWARDS: { type: string; short: string; pts: number }[] = [
   { type: "winner", short: "Winner", pts: AWARD_POINTS.winner },
+  { type: "best_player", short: "Best Player", pts: AWARD_POINTS.best_player },
   { type: "golden_boot", short: "Golden Boot", pts: AWARD_POINTS.golden_boot },
   { type: "top_assist", short: "Top Assister", pts: AWARD_POINTS.top_assist },
   { type: "golden_glove", short: "Golden Glove", pts: AWARD_POINTS.golden_glove },
@@ -47,7 +48,7 @@ export function AwardsCard({ picked, locked }: AwardsCardProps) {
     sub = "The window has closed — see how your picks are tracking.";
     cta = "View your picks";
   } else if (complete) {
-    headline = "All 5 picks locked in";
+    headline = `All ${TOTAL_AWARDS} picks locked in`;
     sub = "You can still tweak them until the Round of 16 ends.";
     cta = "Review your picks";
   } else {

@@ -1,6 +1,7 @@
 import { createClient } from "./supabase/server";
 import type {
   MatchStatus,
+  PenWinner,
   PredictionMode,
   PredictionResult,
   Stage,
@@ -12,6 +13,7 @@ export interface FeedPrediction {
   predictedResult: PredictionResult | null;
   predictedHome: number | null;
   predictedAway: number | null;
+  predictedPenWinner: PenWinner | null;
   pointsEarned: number | null;
   resultCorrect: boolean | null;
   scoreExact: boolean | null;
@@ -36,6 +38,10 @@ export interface FeedMatch {
   awayScore: number | null;
   homeScore90: number | null;
   awayScore90: number | null;
+  homeScore120: number | null;
+  awayScore120: number | null;
+  wentToExtraTime: boolean;
+  penaltyWinner: PenWinner | null;
   liveMinute: number | null;
   isSettled: boolean;
   prediction: FeedPrediction | null;
@@ -61,6 +67,7 @@ export async function getPredictFeed(): Promise<FeedMatch[]> {
       predictedResult: p.predicted_result,
       predictedHome: p.predicted_home,
       predictedAway: p.predicted_away,
+      predictedPenWinner: p.predicted_pen_winner,
       pointsEarned: p.points_earned,
       resultCorrect: p.result_correct,
       scoreExact: p.score_exact,
@@ -85,6 +92,10 @@ export async function getPredictFeed(): Promise<FeedMatch[]> {
     awayScore: m.away_score,
     homeScore90: m.home_score_90,
     awayScore90: m.away_score_90,
+    homeScore120: m.home_score_120,
+    awayScore120: m.away_score_120,
+    wentToExtraTime: m.went_to_extra_time,
+    penaltyWinner: m.penalty_winner,
     liveMinute: m.live_minute,
     isSettled: m.is_settled,
     prediction: byMatch.get(m.id) ?? null,

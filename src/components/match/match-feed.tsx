@@ -16,9 +16,10 @@ import {
   type StageFilterKey,
 } from "./stage-filter";
 import { computeFormByTeam } from "./match-insights";
-import { formatKickoffDate } from "@/lib/utils";
+import { formatKickoffDate, stageLabel } from "@/lib/utils";
 import type { FeedMatch, FeedPrediction } from "@/lib/matches";
 import type { GroupStanding } from "@/lib/standings";
+import type { Stage } from "@/lib/supabase/types";
 
 interface MatchFeedProps {
   initialMatches: FeedMatch[];
@@ -27,6 +28,9 @@ interface MatchFeedProps {
 
 interface DayGroup {
   label: string;
+  stage: Stage;
+  /** Show a big stage banner above this day (first day of a knockout stage). */
+  showStageBanner: boolean;
   matches: FeedMatch[];
 }
 
@@ -80,8 +84,25 @@ export function MatchFeed({ initialMatches, standings }: MatchFeedProps) {
     for (const m of filtered) {
       const label = formatKickoffDate(m.kickoffUtc);
       const last = groups[groups.length - 1];
-      if (last && last.label === label) last.matches.push(m);
-      else groups.push({ label, matches: [m] });
+      // Split on stage too: a single calendar day can hold both leftover group
+      // games and the first knockout match, and they must not share a group (or
+      // the knockout banner would attach to the wrong day).
+      if (last && last.label === label && last.stage === m.stage)
+        last.matches.push(m);
+      else
+        groups.push({
+          label,
+          stage: m.stage,
+          showStageBanner: false,
+          matches: [m],
+        });
+    }
+    // Banner the first day of each knockout stage, so the knockout rounds are
+    // clearly separated from the group ("round") stage above. Group stays bare.
+    let lastStage: Stage | null = null;
+    for (const g of groups) {
+      g.showStageBanner = g.stage !== lastStage && g.stage !== "group";
+      lastStage = g.stage;
     }
     return groups;
   }, [matches, filter]);
@@ -143,7 +164,8 @@ export function MatchFeed({ initialMatches, standings }: MatchFeedProps) {
       ) : (
         <div className="space-y-6 pb-4">
           {days.map((day) => (
-            <section key={day.label}>
+            <section key={`${day.label}-${day.stage}`}>
+              {day.showStageBanner && <StageBanner stage={day.stage} />}
               <h2 className="mb-2 text-xs font-bold uppercase tracking-widest text-t3">
                 {day.label}
               </h2>
@@ -178,5 +200,20 @@ export function MatchFeed({ initialMatches, standings }: MatchFeedProps) {
         matches={finished}
       />
     </>
+  );
+}
+
+/** Big bold banner marking the start of a knockout stage in the feed. */
+function StageBanner({ stage }: { stage: Stage }) {
+  return (
+    <div className="mb-3 mt-1">
+      <h2 className="font-condensed text-4xl font-extrabold uppercase leading-none tracking-tight text-accent">
+        {stageLabel(stage)}
+      </h2>
+      {/* <p className="mt-1 text-xs font-semibold uppercase tracking-widest text-t3">
+        Knockout · win or go home
+      </p> */}
+      <div className="mt-2 h-px w-full bg-border-s" />
+    </div>
   );
 }

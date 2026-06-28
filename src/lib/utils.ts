@@ -87,6 +87,20 @@ export function stageLabel(stage: string, groupLabel?: string | null): string {
   return STAGE_NAMES[stage] ?? stage;
 }
 
+/** Placeholder team code for knockout fixtures whose teams aren't decided yet. */
+export const TBD_CODE = "TBD";
+
+/**
+ * A match whose teams aren't known yet (a knockout bracket placeholder).
+ * These can't be predicted until the prior round resolves the matchup.
+ */
+export function isTbdTeams(
+  homeCode?: string | null,
+  awayCode?: string | null,
+): boolean {
+  return homeCode === TBD_CODE || awayCode === TBD_CODE;
+}
+
 /** Compact result line for a finished match, e.g. "BRA 2–1 USA" (en-dash). */
 export function scoreLine(
   homeCode: string,

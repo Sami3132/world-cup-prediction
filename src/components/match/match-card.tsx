@@ -5,7 +5,7 @@ import { Badge, LiveDot } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
 import { FlagImage } from "@/components/ui/flag-image";
 import { getCountryFlagSrc } from "@/lib/countries";
-import { formatKickoffTime, stageLabel, cn } from "@/lib/utils";
+import { formatKickoffTime, stageLabel, isTbdTeams, cn } from "@/lib/utils";
 import {
   MatchInsights,
   hasInsights,
@@ -29,17 +29,31 @@ function pts(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
 }
 
-/** The user's pick in words: "Brazil win" / "Draw" / "2–1". */
-function predictionLabel(
+/** The user's pick in words: "Brazil win" / "Draw" / "Draw · penalties BRA" / "2–1". */
+export function predictionLabel(
   match: FeedMatch,
   p: NonNullable<FeedMatch["prediction"]>,
 ): string {
+  const knockout = match.stage !== "group";
+  const winnerCode =
+    p.predictedPenWinner === "home"
+      ? match.homeCode
+      : p.predictedPenWinner === "away"
+        ? match.awayCode
+        : null;
+
   if (p.mode === "quick") {
-    if (p.predictedResult === "draw") return "Draw";
+    if (p.predictedResult === "draw") {
+      return winnerCode ? `Draw · penalties ${winnerCode}` : "Draw";
+    }
     if (p.predictedResult === "home") return `${match.homeTeam} win`;
     return `${match.awayTeam} win`;
   }
-  return `${p.predictedHome}–${p.predictedAway}`;
+  const score = `${p.predictedHome}–${p.predictedAway}`;
+  if (knockout && p.predictedHome === p.predictedAway && winnerCode) {
+    return `${score} · penalties ${winnerCode}`;
+  }
+  return score;
 }
 
 export function MatchCard({
@@ -49,8 +63,11 @@ export function MatchCard({
   homeForm = [],
   awayForm = [],
 }: MatchCardProps) {
+  const teamsTbd = isTbdTeams(match.homeCode, match.awayCode);
   const predictable =
-    match.status === "upcoming" && new Date(match.kickoffUtc) > new Date();
+    match.status === "upcoming" &&
+    new Date(match.kickoffUtc) > new Date() &&
+    !teamsTbd;
   const interactive = predictable;
 
   // A team's own match never appears in its "results so far".
@@ -167,11 +184,23 @@ function MidColumn({ match }: { match: FeedMatch }) {
   if (match.status === "finished") {
     const h = match.homeScore ?? match.homeScore90 ?? 0;
     const a = match.awayScore ?? match.awayScore90 ?? 0;
+    const pensCode = match.penaltyWinner
+      ? match.penaltyWinner === "home"
+        ? match.homeCode
+        : match.awayCode
+      : null;
     return (
-      <div className="flex shrink-0 items-center gap-1.5 font-condensed text-2xl font-extrabold tabular-nums text-t2">
-        <span>{h}</span>
-        <span className="text-t3">–</span>
-        <span>{a}</span>
+      <div className="flex shrink-0 flex-col items-center">
+        <div className="flex items-center gap-1.5 font-condensed text-2xl font-extrabold tabular-nums text-t2">
+          <span>{h}</span>
+          <span className="text-t3">–</span>
+          <span>{a}</span>
+        </div>
+        {pensCode && (
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-t3">
+            penalties {pensCode}
+          </span>
+        )}
       </div>
     );
   }
@@ -231,6 +260,15 @@ function CardFooter({
 
   // States 1–3 — upcoming
   if (!predictable) {
+    // Knockout placeholder — matchup not decided yet, so no prediction possible.
+    if (isTbdTeams(match.homeCode, match.awayCode)) {
+      return (
+        <p className="flex items-center justify-center gap-1.5 text-xs text-t3">
+          <LockClosedIcon className="h-3.5 w-3.5" />
+          Teams to be decided
+        </p>
+      );
+    }
     // Locked (kickoff passed) — surface the user's pick if they made one.
     if (match.prediction) {
       return (

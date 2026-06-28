@@ -18,8 +18,11 @@ export type Stage =
 export type MatchStatus = "upcoming" | "live" | "finished";
 export type PredictionMode = "quick" | "score";
 export type PredictionResult = "home" | "draw" | "away";
+/** Side that won a knockout penalty shootout (matches) / the user's shootout pick (predictions). */
+export type PenWinner = "home" | "away";
 export type AwardType =
   | "winner"
+  | "best_player"
   | "golden_boot"
   | "top_assist"
   | "golden_glove"
@@ -72,6 +75,10 @@ export interface Database {
           away_score: number | null;
           home_score_90: number | null;
           away_score_90: number | null;
+          home_score_120: number | null;
+          away_score_120: number | null;
+          went_to_extra_time: boolean;
+          penalty_winner: PenWinner | null;
           live_minute: number | null;
           is_settled: boolean;
           updated_at: string;
@@ -95,6 +102,10 @@ export interface Database {
           away_score?: number | null;
           home_score_90?: number | null;
           away_score_90?: number | null;
+          home_score_120?: number | null;
+          away_score_120?: number | null;
+          went_to_extra_time?: boolean;
+          penalty_winner?: PenWinner | null;
           live_minute?: number | null;
           is_settled?: boolean;
           updated_at?: string;
@@ -111,6 +122,7 @@ export interface Database {
           predicted_result: PredictionResult | null;
           predicted_home: number | null;
           predicted_away: number | null;
+          predicted_pen_winner: PenWinner | null;
           points_earned: number | null;
           result_correct: boolean | null;
           score_exact: boolean | null;
@@ -125,6 +137,7 @@ export interface Database {
           predicted_result?: PredictionResult | null;
           predicted_home?: number | null;
           predicted_away?: number | null;
+          predicted_pen_winner?: PenWinner | null;
           points_earned?: number | null;
           result_correct?: boolean | null;
           score_exact?: boolean | null;

@@ -175,8 +175,10 @@ export function LeaderboardView({
             <button
               type="button"
               onClick={() => setSelected(r)}
-              className={`flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-s2 active:bg-s3 ${
-                r.isViewer ? "bg-accent-dim/40" : ""
+              className={`flex w-full items-center gap-3 border-l-[3px] px-3 py-2.5 text-left transition-colors ${
+                r.isViewer
+                  ? "border-accent bg-accent-dim hover:bg-accent-dim/80"
+                  : "border-transparent hover:bg-s2 active:bg-s3"
               }`}
             >
               <span className="flex shrink-0 items-center gap-1">
@@ -200,11 +202,14 @@ export function LeaderboardView({
                 size={22}
               />
               <span className="min-w-0 flex-1 truncate">
-                <span className="block truncate text-sm font-medium text-text">
-                  @{r.username}
-                  {r.isViewer && (
-                    <span className="ml-1 text-xs text-accent">you</span>
-                  )}
+                <span
+                  className={`block truncate text-sm ${
+                    r.isViewer
+                      ? "font-bold text-accent"
+                      : "font-medium text-text"
+                  }`}
+                >
+                  {r.username}
                 </span>
                 <span className="block text-xs text-t2">
                   {r.predictionsMade} predicted · {r.exactScores} exact

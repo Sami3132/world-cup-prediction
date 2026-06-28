@@ -2,31 +2,44 @@ import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { rebuildLeaderboardCache } from "./leaderboard";
 import { getAllTimeRanks } from "./leaderboard-read";
-import { calculatePredictionPoints } from "./scoring";
-import type { Database } from "./supabase/types";
+import { calculatePredictionPoints, isKnockout } from "./scoring";
+import type { Database, PenWinner } from "./supabase/types";
 
 export type SettleResult =
   | { ok: true; scored: number }
   | { ok: false; error: string; status: number };
 
+/** Admin-entered result for a match. Knockout fields are ignored for the group stage. */
+export interface SettleInput {
+  /** Score at 90 minutes. For the group stage this is the final score. */
+  home90: number;
+  away90: number;
+  /** Knockout only — did the match go to extra time? */
+  wentToExtraTime?: boolean;
+  /** Knockout + extra time only — score after 120 minutes (the final non-penalty score). */
+  home120?: number | null;
+  away120?: number | null;
+  /** Knockout only — shootout winner, required iff the final non-penalty score is level. */
+  penaltyWinner?: PenWinner | null;
+}
+
+const isNonNegInt = (n: unknown): n is number =>
+  Number.isInteger(n) && (n as number) >= 0;
+
 /**
- * Manually settle a match on a final 90-minute score (no live API).
+ * Manually settle a match (no live API).
  *
- * Sets the result + marks the match finished/settled, scores every prediction on it
- * via `calculatePredictionPoints` (90-min score only), then rebuilds the leaderboard.
- * Idempotent — re-running with a corrected score re-scores cleanly. Admin client only.
+ * Group stage: judged on the 90-minute score, exactly as before. Knockout (R32 onward):
+ * judged on the final non-penalty score — 120' if extra time was played, else 90' — with an
+ * optional penalty-shootout winner. Records the result, scores every prediction via
+ * `calculatePredictionPoints`, then rebuilds the leaderboard. Idempotent. Admin client only.
  */
 export async function settleMatch(
   matchId: string,
-  home90: number,
-  away90: number,
+  input: SettleInput,
 ): Promise<SettleResult> {
-  if (
-    !Number.isInteger(home90) ||
-    !Number.isInteger(away90) ||
-    home90 < 0 ||
-    away90 < 0
-  ) {
+  const { home90, away90 } = input;
+  if (!isNonNegInt(home90) || !isNonNegInt(away90)) {
     return { ok: false, error: "Scores must be non-negative integers", status: 400 };
   }
 
@@ -39,17 +52,64 @@ export async function settleMatch(
     .maybeSingle();
   if (!match) return { ok: false, error: "Match not found", status: 404 };
 
-  // Snapshot ranks as they stand *before* this result is scored, so the board can
-  // show how the result moved each user (the mover arrows). Captured here, before
-  // any prediction points change below.
+  const knockout = isKnockout(match.stage);
+
+  // Resolve the final non-penalty score + shootout result.
+  let wentToExtraTime = false;
+  let home120: number | null = null;
+  let away120: number | null = null;
+  let homeFinal = home90;
+  let awayFinal = away90;
+  let penaltyWinner: PenWinner | null = null;
+
+  if (knockout) {
+    wentToExtraTime = !!input.wentToExtraTime;
+    if (wentToExtraTime) {
+      if (!isNonNegInt(input.home120) || !isNonNegInt(input.away120)) {
+        return {
+          ok: false,
+          error: "Enter the 120-minute score for an extra-time match",
+          status: 400,
+        };
+      }
+      home120 = input.home120 as number;
+      away120 = input.away120 as number;
+      homeFinal = home120;
+      awayFinal = away120;
+    }
+
+    const level = homeFinal === awayFinal;
+    if (level) {
+      if (input.penaltyWinner !== "home" && input.penaltyWinner !== "away") {
+        return {
+          ok: false,
+          error: "A level knockout match needs a penalty-shootout winner",
+          status: 400,
+        };
+      }
+      penaltyWinner = input.penaltyWinner;
+    } else if (input.penaltyWinner) {
+      return {
+        ok: false,
+        error: "A decisive result cannot have a penalty-shootout winner",
+        status: 400,
+      };
+    }
+  }
+
+  // Snapshot ranks *before* this result is scored, so the board can show movement arrows.
   const previousRanks = await getAllTimeRanks();
 
-  // Record the result. For group stage the 90-min score is the final score.
+  // home_score / away_score hold the final non-penalty score (what the card shows).
   const matchUpdate: Database["public"]["Tables"]["matches"]["Update"] = {
-    home_score: home90,
-    away_score: away90,
+    home_score: homeFinal,
+    away_score: awayFinal,
     home_score_90: home90,
     away_score_90: away90,
+    home_score_120: home120,
+    away_score_120: away120,
+    went_to_extra_time: wentToExtraTime,
+    penalty_winner: penaltyWinner,
     status: "finished",
     is_settled: true,
     live_minute: null,
@@ -63,10 +123,10 @@ export async function settleMatch(
     return { ok: false, error: "Could not update match", status: 500 };
   }
 
-  // Score every prediction on this match.
+  // Score every prediction on this match against the resolved final score.
   const { data: preds } = await admin
     .from("predictions")
-    .select("id, mode, predicted_result, predicted_home, predicted_away")
+    .select("id, mode, predicted_result, predicted_home, predicted_away, predicted_pen_winner")
     .eq("match_id", matchId);
 
   for (const p of preds ?? []) {
@@ -76,8 +136,14 @@ export async function settleMatch(
         predicted_result: p.predicted_result,
         predicted_home: p.predicted_home,
         predicted_away: p.predicted_away,
+        predicted_pen_winner: p.predicted_pen_winner,
       },
-      { stage: match.stage, home_score_90: home90, away_score_90: away90 },
+      {
+        stage: match.stage,
+        home_final: homeFinal,
+        away_final: awayFinal,
+        penalty_winner: penaltyWinner,
+      },
     );
     await admin
       .from("predictions")

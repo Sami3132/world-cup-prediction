@@ -17,7 +17,7 @@ export default async function AdminResultsPage() {
   const { data: matches } = await supabase
     .from("matches")
     .select(
-      "id, stage, group_label, home_code, away_code, home_team, away_team, kickoff_utc, status, home_score_90, away_score_90",
+      "id, stage, group_label, home_code, away_code, home_team, away_team, kickoff_utc, status, home_score_90, away_score_90, home_score_120, away_score_120, went_to_extra_time, penalty_winner",
     )
     .order("kickoff_utc", { ascending: true });
 
@@ -33,6 +33,10 @@ export default async function AdminResultsPage() {
     status: m.status,
     homeScore90: m.home_score_90,
     awayScore90: m.away_score_90,
+    homeScore120: m.home_score_120,
+    awayScore120: m.away_score_120,
+    wentToExtraTime: m.went_to_extra_time,
+    penaltyWinner: m.penalty_winner,
   }));
 
   return (
@@ -42,7 +46,7 @@ export default async function AdminResultsPage() {
         <p className="mb-4 text-sm text-t2">
           Enter the 90-minute score for a match to settle it — predictions are
           scored and the leaderboard updates immediately. Re-enter to correct a
-          result.
+          result. Knockout matches add extra-time and penalty-shootout fields.
         </p>
         <ResultEntryList matches={adminMatches} />
       </PageContainer>
