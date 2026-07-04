@@ -37,7 +37,7 @@ const SCORE_OUTCOME = 3; // R32 ×1.5 → 4
  * Knockout-only bonus: added on top when a user who predicted penalties (quick "draw",
  * or a level scoreline) also names the correct shootout winner. See spec §5.6.
  */
-export const PEN_BONUS = 10 / 3; // R32 ×1.5 → 5
+export const PEN_BONUS = 5 / 2; // R16 ×2 → 5
 
 export function getResult(home: number, away: number): PredictionResult {
   if (home > away) return "home";
