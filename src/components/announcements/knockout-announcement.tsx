@@ -106,10 +106,10 @@ export function KnockoutAnnouncement() {
           </div>
 
           <h2 className="mt-3 font-condensed text-4xl font-extrabold uppercase leading-none tracking-tight text-text">
-            Round of 32
+            Round of 16
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-t2">
-            Welcomeeee to the next stage of the world cup tournament, <b>Round of 32</b>. From now on unlike the group stage, the upcoming games are not limited to <b>90 minutes</b> but have a chance of proceeding to <b>120th minute (Extra Time)</b> or <b>Penalty</b>. It's a do or die situation as it's a knockout stage and I'm personally excited for this as it adds more way of predicting games. For this round every prediction is worth more compared to the previous ones. Quick score now gets you <b className="text-accent">6 points</b>, Exact score - <b className="text-accent">15 points</b> and right outcome - <b className="text-accent">4 points</b>. And adding spice to the game, for those who predict draw, they have an option to predict the penalty shootout for a bonus point of <b className="text-accent">5 points</b>🔥. This will absolutely mess up the leaderboard and we're here for it. Those who are at the bottom of the leaderboard or new to the game, do not give up as there is still enough points to catchup. Points keep multiplying as the stage advances.
+            Welcomeeee to the next stage of the world cup tournament, <b>Round of 16</b>. From now on unlike the group stage, the upcoming games are not limited to <b>90 minutes</b> but have a chance of proceeding to <b>120th minute (Extra Time)</b> or <b>Penalty</b>. It's a do or die situation as it's a knockout stage and I'm personally excited for this as it adds more way of predicting games. For this round every prediction is worth more compared to the previous ones. Quick score now gets you <b className="text-accent">9 points</b>, Exact score - <b className="text-accent">20 points</b> and right outcome - <b className="text-accent">6 points</b>. And adding spice to the game, for those who predict draw, they have an option to predict the penalty shootout for a bonus point of <b className="text-accent">5 points</b>🔥. This will absolutely mess up the leaderboard and we're here for it. Those who are at the bottom of the leaderboard or new to the game, do not give up as there is still enough points to catchup. Points keep multiplying as the stage advances.
           </p>
 
           <ul className="mt-4 space-y-2.5">
