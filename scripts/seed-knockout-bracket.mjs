@@ -55,19 +55,19 @@ const rows = [
   m(92, "2026-07-06T00:00:00Z", "r16"),
   m(93, "2026-07-06T20:00:00Z", "r16"),
   m(94, "2026-07-07T00:00:00Z", "r16"),
-  m(95, "2026-07-07T20:00:00Z", "r16"),
-  m(96, "2026-07-07T23:00:00Z", "r16"),
-  // Quarter-finals (97–100)
-  m(97, "2026-07-09T20:00:00Z", "qf"),
-  m(98, "2026-07-10T00:00:00Z", "qf"),
-  m(99, "2026-07-11T20:00:00Z", "qf"),
-  m(100, "2026-07-11T23:00:00Z", "qf"),
+  m(95, "2026-07-07T16:00:00Z", "r16"), // Argentina vs Egypt — displays 19:00 local (UTC+3)
+  m(96, "2026-07-07T20:00:00Z", "r16"),
+  // Quarter-finals (97–100) — source: FIFA/ESPN, EDT = UTC-4
+  m(97,  "2026-07-09T20:00:00Z", "qf"),  // Jul 9,  4pm ET — France vs Morocco
+  m(98,  "2026-07-10T19:00:00Z", "qf"),  // Jul 10, 3pm ET — Spain vs Belgium
+  m(99,  "2026-07-11T21:00:00Z", "qf"),  // Jul 11, 5pm ET — Norway vs England
+  m(100, "2026-07-12T01:00:00Z", "qf"),  // Jul 11, 9pm ET — QF4
   // Semi-finals (101–102)
-  m(101, "2026-07-14T23:00:00Z", "sf"),
-  m(102, "2026-07-15T23:00:00Z", "sf"),
+  m(101, "2026-07-14T19:00:00Z", "sf"),  // Jul 14, 3pm ET
+  m(102, "2026-07-15T19:00:00Z", "sf"),  // Jul 15, 3pm ET
   // Third-place play-off (103) & Final (104)
-  m(103, "2026-07-18T19:00:00Z", "third_place"),
-  m(104, "2026-07-19T19:00:00Z", "final"),
+  m(103, "2026-07-18T21:00:00Z", "third_place"), // Jul 18, 5pm ET
+  m(104, "2026-07-19T19:00:00Z", "final"),        // Jul 19, 3pm ET
 ];
 
 const { error: upErr } = await supabase

@@ -30,14 +30,14 @@ export const AWARD_POINTS = {
  * Base points before the stage multiplier. Tuned so the Round of 32 (×1.5) shows
  * the headline values 6 / 15 / 4 / 5; deeper rounds keep scaling from there.
  */
-const QUICK_CORRECT = 9 / 2; // R32 ×1.5 → 6
-const SCORE_EXACT = 10; // R32 ×1.5 → 15
-const SCORE_OUTCOME = 3; // R32 ×1.5 → 4
+const QUICK_CORRECT = 14 / 3; // R8 ×3 → 14
+const SCORE_EXACT = 10; // R8 ×3 → 30
+const SCORE_OUTCOME = 10 / 3; // R8 ×3 → 10
 /**
  * Knockout-only bonus: added on top when a user who predicted penalties (quick "draw",
  * or a level scoreline) also names the correct shootout winner. See spec §5.6.
  */
-export const PEN_BONUS = 5 / 2; // R16 ×2 → 5
+export const PEN_BONUS = 8 / 3; // R8 ×3 → 8
 
 export function getResult(home: number, away: number): PredictionResult {
   if (home > away) return "home";
