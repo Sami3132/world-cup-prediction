@@ -20,7 +20,7 @@ import {
 } from "@/lib/countries";
 import { playersForFilter } from "@/lib/players";
 import type { Player } from "@/lib/players";
-import { AWARD_DEFS } from "@/lib/awards";
+import { AWARD_DEFS } from "@/lib/award-defs";
 import type { AwardSettleState } from "@/lib/awards";
 import type { AwardType } from "@/lib/supabase/types";
 

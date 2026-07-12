@@ -1,37 +1,18 @@
 import { createClient } from "./supabase/server";
 import { createAdminClient } from "./supabase/admin";
-import { AWARD_POINTS } from "./scoring";
 import {
   awardPointsAtStage,
   AWARD_STAGE_POINTS,
   type PickStage,
 } from "./award-scoring";
 import { isValidCountryCode } from "./countries";
-import { isValidPlayerName, type PlayerAwardFilter } from "./players";
+import { isValidPlayerName } from "./players";
 import { rebuildLeaderboardCache } from "./leaderboard";
 import { getAllTimeRanks } from "./leaderboard-read";
 import type { AwardType } from "./supabase/types";
-
-export interface AwardDef {
-  type: AwardType;
-  label: string;
-  points: number;
-  /** "country" → pick from the WC nations; "player" → pick from the squads. */
-  kind: "country" | "player";
-  /** For player awards, which slice of the squad lists is eligible. */
-  filter?: PlayerAwardFilter;
-  hint: string;
-}
-
-/** The six tournament awards, in display order (spec §5.1 / §10.10). */
-export const AWARD_DEFS: AwardDef[] = [
-  { type: "winner", label: "Tournament Winner", points: AWARD_POINTS.winner, kind: "country", hint: "Who lifts the trophy?" },
-  { type: "best_player", label: "Best Player", points: AWARD_POINTS.best_player, kind: "player", filter: "all", hint: "Player of the tournament (Golden Ball)" },
-  { type: "golden_boot", label: "Golden Boot", points: AWARD_POINTS.golden_boot, kind: "player", filter: "all", hint: "Top goalscorer" },
-  { type: "top_assist", label: "Top Assister", points: AWARD_POINTS.top_assist, kind: "player", filter: "all", hint: "Most assists" },
-  { type: "golden_glove", label: "Golden Glove", points: AWARD_POINTS.golden_glove, kind: "player", filter: "gk", hint: "Best goalkeeper" },
-  { type: "best_young", label: "Best Young Player", points: AWARD_POINTS.best_young, kind: "player", filter: "young", hint: "Best player born 2005 or later" },
-];
+export { AWARD_DEFS } from "./award-defs";
+export type { AwardDef } from "./award-defs";
+import { AWARD_DEFS } from "./award-defs";
 
 const AWARD_TYPES = new Set(AWARD_DEFS.map((d) => d.type));
 

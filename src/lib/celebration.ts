@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
-import { AWARD_DEFS } from "./awards";
+import { AWARD_DEFS } from "./award-defs";
 import { getCountryName } from "./countries";
 import type { AwardType } from "./supabase/types";
 
