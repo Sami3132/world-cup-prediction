@@ -13,7 +13,7 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 
 // Bump the version suffix to re-announce something new to everyone later.
-const STORAGE_KEY = "wc-r32-intro-seen-v1";
+const STORAGE_KEY = "wc-r32-intro-seen-v2";
 
 type IconType = React.ComponentType<{ className?: string }>;
 
@@ -106,10 +106,10 @@ export function KnockoutAnnouncement() {
           </div>
 
           <h2 className="mt-3 font-condensed text-4xl font-extrabold uppercase leading-none tracking-tight text-text">
-            Round of 16
+            Semi-Final
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-t2">
-            Welcomeeee to the next stage of the world cup tournament, <b>Round of 16</b>. From now on unlike the group stage, the upcoming games are not limited to <b>90 minutes</b> but have a chance of proceeding to <b>120th minute (Extra Time)</b> or <b>Penalty</b>. It's a do or die situation as it's a knockout stage and I'm personally excited for this as it adds more way of predicting games. For this round every prediction is worth more compared to the previous ones. Quick score now gets you <b className="text-accent">9 points</b>, Exact score - <b className="text-accent">20 points</b> and right outcome - <b className="text-accent">6 points</b>. And adding spice to the game, for those who predict draw, they have an option to predict the penalty shootout for a bonus point of <b className="text-accent">5 points</b>🔥. This will absolutely mess up the leaderboard and we're here for it. Those who are at the bottom of the leaderboard or new to the game, do not give up as there is still enough points to catchup. Points keep multiplying as the stage advances.
+            Welcomeeee to the next stage of the world cup tournament, <b>The Semi Final</b>. From now on unlike the group stage, the upcoming games are not limited to <b>90 minutes</b> but have a chance of proceeding to <b>120th minute (Extra Time)</b> or <b>Penalty</b>. It's a do or die situation as it's a knockout stage and I'm personally excited for this as it adds more way of predicting games. For this round every prediction is worth more compared to the previous ones. Quick score now gets you <b className="text-accent">18 points</b>, Exact score - <b className="text-accent">40 points</b> and right outcome - <b className="text-accent">10 points</b>. And adding spice to the game, for those who predict draw, they have an option to predict the penalty shootout for a bonus point of <b className="text-accent">10 points</b>🔥. This will absolutely mess up the leaderboard and we're here for it.
           </p>
 
           <ul className="mt-4 space-y-2.5">
@@ -129,7 +129,7 @@ export function KnockoutAnnouncement() {
             ))}
           </ul>
 
-          <p className="mt-4 rounded-xl bg-s2 px-3 py-2 text-sm leading-relaxed text-t2">
+          {/* <p className="mt-4 rounded-xl bg-s2 px-3 py-2 text-sm leading-relaxed text-t2">
             And don't forget to select tournament awards as there is a pool of points that are going to be added to your total at the end of the world cup. Use the button below to choose your tournament winner right now. 
           </p>
 
@@ -142,7 +142,7 @@ export function KnockoutAnnouncement() {
             }}
           >
             Choose tournament awards
-          </Button>
+          </Button> */}
            <p className="mt-6 text-md italic text-t2">
             Word from the developer -{" "}
             <a
