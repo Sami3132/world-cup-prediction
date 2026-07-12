@@ -16,14 +16,14 @@ export const STAGE_MULTIPLIERS: Record<Stage, number> = {
   final: 5.0,
 };
 
-/** Fixed award points (settled in app logic, not the DB). */
+/** Base award points (group-stage / full value). */
 export const AWARD_POINTS = {
   winner: 50,
   best_player: 50,
-  golden_boot: 25,
-  top_assist: 20,
-  golden_glove: 15,
-  best_young: 15,
+  golden_boot: 50,
+  top_assist: 50,
+  golden_glove: 25,
+  best_young: 25,
 } as const;
 
 /**

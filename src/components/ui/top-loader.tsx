@@ -16,45 +16,45 @@ export function TopLoader() {
 
   const [visible, setVisible] = useState(false);
   const [progress, setProgress] = useState(0);
+
+  // Keep timers in a ref so they're always current inside the [] effect.
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const trickle = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  function clearTimers() {
+  // Stable function refs so the [] effect never captures stale closures.
+  const clearTimers = useRef(() => {
     timers.current.forEach(clearTimeout);
     timers.current = [];
     if (trickle.current) {
       clearInterval(trickle.current);
       trickle.current = null;
     }
-  }
+  });
 
-  function start() {
-    clearTimers();
+  const start = useRef(() => {
+    clearTimers.current();
     setVisible(true);
     setProgress(8);
-    // Trickle toward (but never reaching) 90% while the route resolves.
     trickle.current = setInterval(() => {
       setProgress((p) => (p >= 90 ? p : p + (90 - p) * 0.12));
     }, 200);
-  }
+  });
 
-  function done() {
-    clearTimers();
+  const done = useRef(() => {
+    clearTimers.current();
     setProgress(100);
     timers.current.push(
       setTimeout(() => {
         setVisible(false);
-        // Reset after the fade-out so the next run starts clean.
         timers.current.push(setTimeout(() => setProgress(0), 250));
       }, 200),
     );
-  }
+  });
 
   // Complete whenever the resolved route (path or query) changes.
   useEffect(() => {
-    done();
-    return clearTimers;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    done.current();
+    return () => clearTimers.current();
   }, [pathname, searchParams]);
 
   // Start on internal navigations: link clicks + programmatic history changes.
@@ -86,20 +86,26 @@ export function TopLoader() {
       } catch {
         return;
       }
-      start();
+      start.current();
     };
 
-    // Programmatic navigations (router.push/replace go through History).
+    // Programmatic push navigations go through History API.
     const origPush = history.pushState;
     const origReplace = history.replaceState;
     history.pushState = function (...args) {
-      start();
-      return origPush.apply(this, args);
+      origPush.apply(this, args);
+      // Defer so the state update lands outside any active commit phase.
+      setTimeout(() => start.current(), 0);
+      return undefined as unknown as void;
     };
     history.replaceState = function (...args) {
       return origReplace.apply(this, args);
     };
-    const onPopState = () => start();
+
+    // Back/forward: navigation is instant (served from cache). The pathname
+    // effect will fire done() immediately, so we just ensure any stuck bar
+    // from a prior navigation is cleared.
+    const onPopState = () => done.current();
 
     document.addEventListener("click", onClick);
     window.addEventListener("popstate", onPopState);
@@ -109,7 +115,6 @@ export function TopLoader() {
       history.pushState = origPush;
       history.replaceState = origReplace;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (!visible && progress === 0) return null;

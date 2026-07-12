@@ -3,10 +3,13 @@ import { createAdminClient } from "./supabase/admin";
 import { AWARD_POINTS } from "./scoring";
 import {
   awardPointsAtStage,
+  AWARD_STAGE_POINTS,
   type PickStage,
 } from "./award-scoring";
 import { isValidCountryCode } from "./countries";
 import { isValidPlayerName, type PlayerAwardFilter } from "./players";
+import { rebuildLeaderboardCache } from "./leaderboard";
+import { getAllTimeRanks } from "./leaderboard-read";
 import type { AwardType } from "./supabase/types";
 
 export interface AwardDef {
@@ -187,4 +190,118 @@ export async function upsertAward(
     stage,
     points: awardPointsAtStage(awardType as AwardType, stage),
   };
+}
+
+// ─── Award Settle ────────────────────────────────────────────────────────────
+
+export type AwardSettleResult =
+  | { ok: true; settled: number }
+  | { ok: false; error: string; status: number };
+
+/**
+ * Settle one award category with one or more real-world winners.
+ *
+ * For each user who predicted this award:
+ *  - If their pick matches any of the declared winners → award full points for
+ *    their locked tier (group/r32/r16). Supports shared awards (e.g. co-Golden
+ *    Boot holders).
+ *  - Otherwise → 0 points.
+ *  - Sets is_settled = true on every row for this award type.
+ *
+ * Rebuilds the leaderboard cache afterwards. Idempotent: re-settling with the
+ * same winners is safe (points just get written again).
+ */
+export async function settleAward(
+  awardType: string,
+  winners: string[],
+): Promise<AwardSettleResult> {
+  if (!AWARD_TYPES.has(awardType as AwardType)) {
+    return { ok: false, error: "Unknown award type", status: 400 };
+  }
+  if (winners.length === 0) {
+    return { ok: false, error: "At least one winner is required", status: 400 };
+  }
+
+  const winnerSet = new Set(winners.map((w) => w.trim()));
+  const admin = createAdminClient();
+  const boundaries = await getStageBoundaries();
+
+  // Fetch every user's pick for this award.
+  const { data: rows, error: fetchErr } = await admin
+    .from("award_predictions")
+    .select("id, user_id, predicted_value, updated_at")
+    .eq("award_type", awardType as AwardType);
+
+  if (fetchErr) {
+    return { ok: false, error: "Could not fetch predictions", status: 500 };
+  }
+
+  const previousRanks = await getAllTimeRanks();
+
+  let settled = 0;
+  for (const row of rows ?? []) {
+    const correct = winnerSet.has(row.predicted_value.trim());
+    // Tier is frozen at the pick's last change time (updated_at).
+    const stage = stageAt(new Date(row.updated_at).getTime(), boundaries);
+    const points = correct ? awardPointsAtStage(awardType as AwardType, stage) : 0;
+
+    const { error: updateErr } = await admin
+      .from("award_predictions")
+      .update({ points_earned: points, is_settled: true })
+      .eq("id", row.id);
+
+    if (updateErr) {
+      return { ok: false, error: `Could not update prediction ${row.id}`, status: 500 };
+    }
+    settled++;
+  }
+
+  await rebuildLeaderboardCache(admin, previousRanks);
+
+  return { ok: true, settled };
+}
+
+/**
+ * Current settle state for all award types — used by the admin UI to show which
+ * awards are already settled and what winners were declared.
+ */
+export interface AwardSettleState {
+  type: AwardType;
+  isSettled: boolean;
+  /** Distinct winner values that were declared (empty when not yet settled). */
+  winners: string[];
+}
+
+export async function getAwardSettleStates(): Promise<AwardSettleState[]> {
+  const admin = createAdminClient();
+
+  const { data } = await admin
+    .from("award_predictions")
+    .select("award_type, predicted_value, points_earned, is_settled");
+
+  const byType = new Map<AwardType, { settled: boolean; winners: Set<string> }>();
+  for (const def of AWARD_DEFS) {
+    byType.set(def.type, { settled: false, winners: new Set() });
+  }
+
+  for (const row of data ?? []) {
+    const entry = byType.get(row.award_type as AwardType);
+    if (!entry) continue;
+    if (row.is_settled) {
+      entry.settled = true;
+      // Reconstruct winners: a settled row with points > 0 means this value won.
+      if ((row.points_earned ?? 0) > 0) {
+        entry.winners.add(row.predicted_value);
+      }
+    }
+  }
+
+  return AWARD_DEFS.map((def) => {
+    const entry = byType.get(def.type)!;
+    return {
+      type: def.type,
+      isSettled: entry.settled,
+      winners: Array.from(entry.winners),
+    };
+  });
 }
