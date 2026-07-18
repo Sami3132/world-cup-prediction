@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import confetti from "canvas-confetti";
-import { XMarkIcon, TrophyIcon, CheckCircleIcon, XCircleIcon } from "@heroicons/react/24/solid";
+import { XMarkIcon, CheckCircleIcon, XCircleIcon } from "@heroicons/react/24/solid";
 import { SparklesIcon } from "@heroicons/react/24/outline";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
@@ -310,18 +310,18 @@ export function TournamentCelebration({
 
   return (
     <>
-      {/* Floating reopen button */}
+      {/* Floating reopen button — sits above the "new stage" info button */}
       <div
         className="pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-content justify-end px-4"
-        style={{ paddingBottom: "calc(56px + env(safe-area-inset-bottom) + 1rem)" }}
+        style={{ paddingBottom: "calc(56px + env(safe-area-inset-bottom) + 1rem + 48px + 0.75rem)" }}
       >
         <button
           type="button"
           onClick={() => setOpen(true)}
           aria-label="View tournament celebration"
-          className="pointer-events-auto grid h-12 w-12 place-items-center rounded-full bg-gold text-bg shadow-[0_0_16px_rgba(250,204,21,0.5)] transition-transform hover:scale-105 active:scale-95"
+          className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-gold text-bg shadow-[0_0_16px_rgba(250,204,21,0.5)] transition-transform hover:scale-105 active:scale-95 text-2xl"
         >
-          <TrophyIcon className="h-6 w-6" />
+          🎉
         </button>
       </div>
 
