@@ -12,9 +12,20 @@ export const STAGE_MULTIPLIERS: Record<Stage, number> = {
   r16: 2.0,
   qf: 3.0,
   sf: 4.0,
-  third_place: 2.0,
+  third_place: 2.0, // display only — actual scoring uses THIRD_PLACE_POINTS below
   final: 5.0,
 };
+
+/**
+ * Hardcoded point values for the third-place play-off.
+ * Overrides the multiplier system for this specific match.
+ */
+const THIRD_PLACE_POINTS = {
+  exact: 50,
+  quick: 24,
+  outcome: 16,
+  pen_bonus: 10,
+} as const;
 
 /** Base award points (group-stage / full value). */
 export const AWARD_POINTS = {
@@ -83,12 +94,38 @@ export function calculatePredictionPoints(
 ): ScoredPrediction {
   const multiplier = STAGE_MULTIPLIERS[match.stage] ?? 1;
   const penWinner = match.penalty_winner ?? null;
-  // For a shootout the regulation+ET score is level → "draw" stands in for "penalties".
   const actualResult: PredictionResult = penWinner
     ? "draw"
     : getResult(match.home_final, match.away_final);
 
-  // Bonus only when the user correctly called penalties (outcomeRight) AND named the winner.
+  // Third-place play-off uses hardcoded point values.
+  if (match.stage === "third_place") {
+    const penBonus =
+      actualResult === "draw" &&
+      penWinner != null &&
+      prediction.predicted_pen_winner === penWinner
+        ? THIRD_PLACE_POINTS.pen_bonus
+        : 0;
+
+    if (prediction.mode === "quick") {
+      const correct = prediction.predicted_result === actualResult;
+      return {
+        points: correct ? THIRD_PLACE_POINTS.quick + penBonus : 0,
+        result_correct: correct,
+        score_exact: false,
+      };
+    }
+    const predHome = prediction.predicted_home as number;
+    const predAway = prediction.predicted_away as number;
+    const exactMatch = predHome === match.home_final && predAway === match.away_final;
+    const resultCorrect = getResult(predHome, predAway) === actualResult;
+    const bonus = resultCorrect ? penBonus : 0;
+    if (exactMatch) return { points: THIRD_PLACE_POINTS.exact + bonus, result_correct: true, score_exact: true };
+    if (resultCorrect) return { points: THIRD_PLACE_POINTS.outcome + bonus, result_correct: true, score_exact: false };
+    return { points: 0, result_correct: false, score_exact: false };
+  }
+
+  // All other stages use the multiplier system.
   const penBonus = (outcomeRight: boolean): number =>
     outcomeRight &&
     actualResult === "draw" &&
@@ -106,7 +143,6 @@ export function calculatePredictionPoints(
     };
   }
 
-  // Score mode — both scores guaranteed present by the DB constraint.
   const predHome = prediction.predicted_home as number;
   const predAway = prediction.predicted_away as number;
   const exactMatch =
@@ -141,6 +177,14 @@ export function pointTiers(stage: Stage): {
   quick: number;
   penBonus: number;
 } {
+  if (stage === "third_place") {
+    return {
+      exact: THIRD_PLACE_POINTS.exact,
+      outcome: THIRD_PLACE_POINTS.outcome,
+      quick: THIRD_PLACE_POINTS.quick,
+      penBonus: THIRD_PLACE_POINTS.pen_bonus,
+    };
+  }
   const m = STAGE_MULTIPLIERS[stage] ?? 1;
   return {
     exact: round1(SCORE_EXACT * m),
