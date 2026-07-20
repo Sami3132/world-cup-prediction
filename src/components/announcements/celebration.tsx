@@ -247,7 +247,6 @@ export function TournamentCelebration({
   const startConfetti = useCallback(() => {
     stopConfetti();
 
-    // Create a dedicated canvas pinned above everything (above the modal at z-[150]).
     const canvas = document.createElement("canvas");
     canvas.style.cssText =
       "position:fixed;top:0;left:0;width:100%;height:100%;z-index:9999;pointer-events:none;";
@@ -275,7 +274,7 @@ export function TournamentCelebration({
       });
     };
 
-    // Initial big burst from center top
+    // Burst #1 — initial center burst
     myConfetti({
       particleCount: 180,
       spread: 100,
@@ -284,11 +283,18 @@ export function TournamentCelebration({
       gravity: 1,
       scalar: 1.2,
     });
+    fire(); // counts as burst #1
 
-    confettiInterval.current = setInterval(fire, 2500);
-    fire();
+    // Bursts #2, #3, #4 — fire at 2.5s, 5s, 7.5s then stop
+    let count = 1;
+    confettiInterval.current = setInterval(() => {
+      fire();
+      count++;
+      if (count >= 4) {
+        stopConfetti();
+      }
+    }, 2500);
 
-    // Store canvas ref for cleanup
     canvasRef.current = canvas;
   }, [stopConfetti]);
 
