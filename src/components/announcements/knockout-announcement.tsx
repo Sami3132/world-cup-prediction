@@ -118,7 +118,7 @@ export function KnockoutAnnouncement() {
             played and gave me suggestions on how to make the game better. This
             couldn't have been possible without you all. And special thanks for
             the one who pitched me the idea,{" "}<b className="text-accent">Adonias Zebenay</b>, where all this thing
-            wouldn't have been possible without him. We're not stopping here, we will be back on other tournaments with big features and updates🙏.
+            wouldn't have been possible without him. We're not stopping here, we will be back on other tournaments with big features, updates and actual prizes.
           </p>
           <p className="mt-3 text-sm leading-relaxed text-t2">
             For this round every prediction is worth more compared to the

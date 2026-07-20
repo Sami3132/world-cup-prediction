@@ -133,7 +133,7 @@ export async function getLeaderboard({
 
   // Paginated reads — these full-table scans must not hit the 1000-row cap, or
   // totals silently drop predictions and the leaderboard goes stale.
-  const [users, matches, preds] = await Promise.all([
+  const [users, matches, preds, awardPreds] = await Promise.all([
     fetchAll((from, to) =>
       admin.from("users").select("id, username, favorite_country").range(from, to),
     ),
@@ -146,7 +146,24 @@ export async function getLeaderboard({
         .select("user_id, match_id, points_earned, score_exact")
         .range(from, to),
     ),
+    fetchAll((from, to) =>
+      admin
+        .from("award_predictions")
+        .select("user_id, points_earned")
+        .range(from, to),
+    ),
   ]);
+
+  // Award points per user (only included in the all-time board, not stage filters).
+  const awardPointsByUser = new Map<string, number>();
+  if (stage === "all") {
+    for (const a of awardPreds) {
+      awardPointsByUser.set(
+        a.user_id,
+        (awardPointsByUser.get(a.user_id) ?? 0) + (a.points_earned ?? 0),
+      );
+    }
+  }
 
   // Which match ids count for this filter.
   const allowStages = stage === "all" ? null : STAGE_GROUPS[stage];
@@ -172,11 +189,12 @@ export async function getLeaderboard({
   const ranked = (users ?? [])
     .map((u) => {
       const a = agg.get(u.id) ?? { points: 0, made: 0, exact: 0 };
+      const awardPts = awardPointsByUser.get(u.id) ?? 0;
       return {
         userId: u.id,
         username: u.username,
         favoriteCountry: u.favorite_country,
-        totalPoints: Math.round(a.points * 10) / 10,
+        totalPoints: Math.round((a.points + awardPts) * 10) / 10,
         predictionsMade: a.made,
         exactScores: a.exact,
         isViewer: u.id === viewerUserId,
@@ -224,7 +242,7 @@ export async function getLeaderboard({
 export async function getAllTimeRanks(): Promise<Map<string, number>> {
   const admin = createAdminClient();
 
-  const [users, preds] = await Promise.all([
+  const [users, preds, awardPreds] = await Promise.all([
     fetchAll((from, to) =>
       admin.from("users").select("id, username").range(from, to),
     ),
@@ -232,6 +250,12 @@ export async function getAllTimeRanks(): Promise<Map<string, number>> {
       admin
         .from("predictions")
         .select("user_id, points_earned, score_exact")
+        .range(from, to),
+    ),
+    fetchAll((from, to) =>
+      admin
+        .from("award_predictions")
+        .select("user_id, points_earned")
         .range(from, to),
     ),
   ]);
@@ -246,14 +270,23 @@ export async function getAllTimeRanks(): Promise<Map<string, number>> {
     agg.set(p.user_id, a);
   }
 
+  const awardPointsByUser = new Map<string, number>();
+  for (const a of awardPreds) {
+    awardPointsByUser.set(
+      a.user_id,
+      (awardPointsByUser.get(a.user_id) ?? 0) + (a.points_earned ?? 0),
+    );
+  }
+
   const ranks = new Map<string, number>();
   users
     .map((u) => {
       const a = agg.get(u.id) ?? { points: 0, made: 0, exact: 0 };
+      const awardPts = awardPointsByUser.get(u.id) ?? 0;
       return {
         userId: u.id,
         username: u.username,
-        totalPoints: Math.round(a.points * 10) / 10,
+        totalPoints: Math.round((a.points + awardPts) * 10) / 10,
         predictionsMade: a.made,
         exactScores: a.exact,
       };
@@ -285,7 +318,7 @@ export async function getGroupLeaderboard({
   const memberIdSet = new Set(memberIds);
 
   // Paginated reads — avoid the 1000-row cap (see getLeaderboard / fetchAll).
-  const [users, matches, preds] = await Promise.all([
+  const [users, matches, preds, awardPreds] = await Promise.all([
     fetchAll((from, to) =>
       admin.from("users").select("id, username, favorite_country").range(from, to),
     ),
@@ -298,7 +331,25 @@ export async function getGroupLeaderboard({
         .select("user_id, match_id, points_earned, score_exact")
         .range(from, to),
     ),
+    fetchAll((from, to) =>
+      admin
+        .from("award_predictions")
+        .select("user_id, points_earned")
+        .range(from, to),
+    ),
   ]);
+
+  // Award points per user (all-time board only).
+  const awardPointsByUser = new Map<string, number>();
+  if (stage === "all") {
+    for (const a of awardPreds) {
+      if (!memberIdSet.has(a.user_id)) continue;
+      awardPointsByUser.set(
+        a.user_id,
+        (awardPointsByUser.get(a.user_id) ?? 0) + (a.points_earned ?? 0),
+      );
+    }
+  }
 
   // Filter users to group members only
   const groupUsers = (users ?? []).filter((u) => memberIdSet.has(u.id));
@@ -327,15 +378,15 @@ export async function getGroupLeaderboard({
   const ranked: LeaderboardRow[] = groupUsers
     .map((u) => {
       const a = agg.get(u.id) ?? { points: 0, made: 0, exact: 0 };
+      const awardPts = awardPointsByUser.get(u.id) ?? 0;
       return {
         userId: u.id,
         username: u.username,
         favoriteCountry: u.favorite_country,
-        totalPoints: Math.round(a.points * 10) / 10,
+        totalPoints: Math.round((a.points + awardPts) * 10) / 10,
         predictionsMade: a.made,
         exactScores: a.exact,
         isViewer: u.id === viewerUserId,
-        // Mover arrows are an all-time-global-board feature; group boards stay neutral.
         movement: NEUTRAL,
       };
     })
