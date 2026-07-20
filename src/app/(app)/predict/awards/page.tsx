@@ -50,6 +50,8 @@ export default async function AwardsPage() {
               initialStage: pick?.stage ?? null,
               currentStage,
               locked,
+              pointsEarned: pick?.pointsEarned ?? null,
+              isSettled: pick?.isSettled ?? false,
             };
             return def.kind === "country" ? (
               <CountryAwardCard key={def.type} {...common} />

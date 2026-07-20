@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import {
   CheckCircleIcon,
   ChevronRightIcon,
+  XCircleIcon,
 } from "@heroicons/react/24/outline";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -60,6 +61,10 @@ interface AwardCardProps {
   /** Tier a pick made/changed right now would lock at. */
   currentStage: PickStage;
   locked: boolean;
+  /** Actual points earned after the award is settled (null until then). */
+  pointsEarned: number | null;
+  /** Whether the admin has settled this award. */
+  isSettled: boolean;
 }
 
 /**
@@ -152,22 +157,46 @@ function CardShell({
   def,
   points,
   note,
+  pointsEarned,
+  isSettled,
   children,
 }: {
   def: AwardDef;
   points: number;
   note?: string;
+  pointsEarned?: number | null;
+  isSettled?: boolean;
   children: React.ReactNode;
 }) {
+  const correct = isSettled && pointsEarned != null && pointsEarned > 0;
+  const wrong = isSettled && pointsEarned != null && pointsEarned === 0;
+
   return (
-    <section className="rounded-2xl border border-border-s bg-surface p-4">
+    <section className={`rounded-2xl border bg-surface p-4 ${
+      correct ? "border-accent/40" : wrong ? "border-border-s" : "border-border-s"
+    }`}>
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="font-condensed text-lg font-bold uppercase tracking-tight">
           {def.label}
         </h2>
-        <span className="shrink-0 font-condensed text-sm font-bold text-gold">
-          {fmtPts(points)} pts
-        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {isSettled && pointsEarned != null ? (
+            <>
+              {correct ? (
+                <CheckCircleIcon className="h-4 w-4 text-accent" />
+              ) : (
+                <XCircleIcon className="h-4 w-4 text-t3" />
+              )}
+              <span className={`font-condensed text-sm font-bold ${correct ? "text-accent" : "text-t3"}`}>
+                {correct ? `+${fmtPts(pointsEarned)} pts` : "0 pts"}
+              </span>
+            </>
+          ) : (
+            <span className="font-condensed text-sm font-bold text-gold">
+              {fmtPts(points)} pts
+            </span>
+          )}
+        </div>
       </div>
       <p className="mt-0.5 text-xs text-t2">{def.hint}</p>
       {note && <p className="mt-1 text-[11px] text-t3">{note}</p>}
@@ -230,7 +259,7 @@ function LowerValueDialog({
 
 /** Tournament Winner — country picker (compact, bottom-sheet search). */
 export function CountryAwardCard(props: AwardCardProps) {
-  const { def, currentStage, locked } = props;
+  const { def, currentStage, locked, pointsEarned, isSettled } = props;
   const pick = useAwardPick(props);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -258,11 +287,25 @@ export function CountryAwardCard(props: AwardCardProps) {
   }
 
   return (
-    <CardShell def={def} points={headlinePoints} note={locked ? undefined : note}>
+    <CardShell
+      def={def}
+      points={headlinePoints}
+      note={locked ? undefined : note}
+      pointsEarned={pointsEarned}
+      isSettled={isSettled}
+    >
       {locked ? (
-        <p className="text-sm font-semibold text-text">
-          {pick.value ? getCountryName(pick.value) : "No pick"}
-        </p>
+        <div>
+          <p className="text-sm font-semibold text-text">
+            {pick.value ? getCountryName(pick.value) : "No pick"}
+          </p>
+          {isSettled && pick.value && (
+            <p className="mt-1 text-[11px] text-t3">
+              Locked at {pick.savedStage ? PICK_STAGE_LABEL[pick.savedStage] : "—"}
+              {" · "}potential {fmtPts(headlinePoints)} pts
+            </p>
+          )}
+        </div>
       ) : (
         <>
           <button
@@ -369,7 +412,7 @@ function PlayerRow({ p }: { p: Player }) {
 
 /** Player awards — pick from the eligible squad list (bottom-sheet search). */
 export function PlayerAwardCard(props: AwardCardProps) {
-  const { def, currentStage, locked } = props;
+  const { def, currentStage, locked, pointsEarned, isSettled } = props;
   const pick = useAwardPick(props);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -389,7 +432,6 @@ export function PlayerAwardCard(props: AwardCardProps) {
             getCountryName(p.code).toLowerCase().includes(q),
         )
       : pool;
-    // Cap the rendered list — the full pool can be ~1.3k rows.
     return list.slice(0, 100);
   }, [query, pool]);
 
@@ -415,16 +457,35 @@ export function PlayerAwardCard(props: AwardCardProps) {
 
   if (locked) {
     return (
-      <CardShell def={def} points={headlinePoints}>
-        <p className="text-sm font-semibold text-text">
-          {pick.value || "No pick"}
-        </p>
+      <CardShell
+        def={def}
+        points={headlinePoints}
+        pointsEarned={pointsEarned}
+        isSettled={isSettled}
+      >
+        <div>
+          <p className="text-sm font-semibold text-text">
+            {pick.value || "No pick"}
+          </p>
+          {isSettled && pick.value && (
+            <p className="mt-1 text-[11px] text-t3">
+              Locked at {pick.savedStage ? PICK_STAGE_LABEL[pick.savedStage] : "—"}
+              {" · "}potential {fmtPts(headlinePoints)} pts
+            </p>
+          )}
+        </div>
       </CardShell>
     );
   }
 
   return (
-    <CardShell def={def} points={headlinePoints} note={note}>
+    <CardShell
+      def={def}
+      points={headlinePoints}
+      note={note}
+      pointsEarned={pointsEarned}
+      isSettled={isSettled}
+    >
       <button
         onClick={() => setOpen(true)}
         className="flex w-full items-center justify-between gap-2 rounded-xl border border-border-s bg-s3 px-3 py-2.5 text-left"

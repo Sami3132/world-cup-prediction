@@ -50,11 +50,11 @@ export interface UserAwardPick {
   points: number;
   kind: "country" | "player";
   value: string;
-  /**
-   * FIFA country code for the flag: the pick itself for the winner award, or the
-   * player's national team for player awards. null if it can't be resolved.
-   */
   flagCode: string | null;
+  /** Points actually earned after the award is settled (null until then). */
+  pointsEarned: number | null;
+  /** Whether the admin has settled this award. */
+  isSettled: boolean;
 }
 
 /** Everything shown when you tap a user on a leaderboard. */
@@ -104,7 +104,7 @@ export async function getUserDetail(
       admin.from("predictions").select("*").eq("user_id", user.id),
       admin
         .from("award_predictions")
-        .select("award_type, predicted_value")
+        .select("award_type, predicted_value, points_earned, is_settled")
         .eq("user_id", user.id),
     ]);
 
@@ -155,20 +155,22 @@ export async function getUserDetail(
   );
 
   const pickByType = new Map(
-    (awardRows ?? []).map((r) => [r.award_type, r.predicted_value]),
+    (awardRows ?? []).map((r) => [r.award_type, r]),
   );
   const awards: UserAwardPick[] = [];
   for (const def of AWARD_DEFS) {
-    const value = pickByType.get(def.type);
-    if (!value) continue;
+    const row = pickByType.get(def.type);
+    if (!row) continue;
     awards.push({
       type: def.type,
       label: def.label,
       points: def.points,
       kind: def.kind,
-      value,
+      value: row.predicted_value,
       flagCode:
-        def.kind === "country" ? value : getPlayerCountryCode(value),
+        def.kind === "country" ? row.predicted_value : getPlayerCountryCode(row.predicted_value),
+      pointsEarned: row.points_earned ?? null,
+      isSettled: row.is_settled ?? false,
     });
   }
 

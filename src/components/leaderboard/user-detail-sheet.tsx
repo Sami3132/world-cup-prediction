@@ -6,6 +6,10 @@ import { FlagImage } from "@/components/ui/flag-image";
 import { Spinner } from "@/components/ui/spinner";
 import { getCountryFlagSrc, getCountryName } from "@/lib/countries";
 import { stageLabel, formatKickoffDate } from "@/lib/utils";
+import {
+  CheckCircleIcon,
+  XCircleIcon,
+} from "@heroicons/react/24/outline";
 import type { UserDetail, UserPredictionDetail } from "@/lib/user-detail";
 
 interface UserDetailSheetProps {
@@ -231,36 +235,55 @@ export function UserDetailSheet({
                   Award picks
                 </h3>
                 <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
-                  {detail.awards.map((a) => (
-                    <li
-                      key={a.type}
-                      className="flex items-center justify-between gap-3 px-3 py-2.5"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-[10px] font-bold uppercase tracking-widest text-t3">
-                          {a.label}
+                  {detail.awards.map((a) => {
+                    const correct = a.isSettled && a.pointsEarned != null && a.pointsEarned > 0;
+                    const wrong = a.isSettled && a.pointsEarned != null && a.pointsEarned === 0;
+                    return (
+                      <li
+                        key={a.type}
+                        className="flex items-center justify-between gap-3 px-3 py-2.5"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[10px] font-bold uppercase tracking-widest text-t3">
+                            {a.label}
+                          </div>
+                          <div className="mt-0.5 flex items-center gap-1.5 text-sm font-medium text-text">
+                            {a.flagCode && (
+                              <FlagImage
+                                src={getCountryFlagSrc(a.flagCode) ?? ""}
+                                code={a.flagCode}
+                                name={getCountryName(a.flagCode)}
+                                size={18}
+                              />
+                            )}
+                            <span className="truncate">
+                              {a.kind === "country"
+                                ? getCountryName(a.value)
+                                : a.value}
+                            </span>
+                          </div>
                         </div>
-                        <div className="mt-0.5 flex items-center gap-1.5 text-sm font-medium text-text">
-                          {a.flagCode && (
-                            <FlagImage
-                              src={getCountryFlagSrc(a.flagCode) ?? ""}
-                              code={a.flagCode}
-                              name={getCountryName(a.flagCode)}
-                              size={18}
-                            />
+                        <div className="shrink-0 flex items-center gap-1.5">
+                          {a.isSettled && a.pointsEarned != null ? (
+                            <>
+                              {correct ? (
+                                <CheckCircleIcon className="h-4 w-4 text-accent" />
+                              ) : (
+                                <XCircleIcon className="h-4 w-4 text-t3" />
+                              )}
+                              <span className={`font-condensed text-sm font-bold tabular-nums ${correct ? "text-accent" : "text-t3"}`}>
+                                {correct ? `+${fmtPts(a.pointsEarned)}` : "0"} pts
+                              </span>
+                            </>
+                          ) : (
+                            <span className="font-condensed text-sm font-bold tabular-nums text-gold">
+                              {a.points} pts
+                            </span>
                           )}
-                          <span className="truncate">
-                            {a.kind === "country"
-                              ? getCountryName(a.value)
-                              : a.value}
-                          </span>
                         </div>
-                      </div>
-                      <span className="shrink-0 font-condensed text-sm font-bold tabular-nums text-gold">
-                        {a.points} pts
-                      </span>
-                    </li>
-                  ))}
+                      </li>
+                    );
+                  })}
                 </ul>
               </>
             )}

@@ -21,6 +21,10 @@ export interface AwardPick {
   value: string;
   stage: PickStage;
   points: number;
+  /** Points actually earned (null until the award is settled). */
+  pointsEarned: number | null;
+  /** Whether the admin has settled this award. */
+  isSettled: boolean;
 }
 
 export interface AwardsState {
@@ -77,7 +81,7 @@ export async function getAwards(): Promise<AwardsState> {
   const [{ data: rows }, locked, boundaries] = await Promise.all([
     supabase
       .from("award_predictions")
-      .select("award_type, predicted_value, updated_at"),
+      .select("award_type, predicted_value, updated_at, points_earned, is_settled"),
     areAwardsLocked(),
     getStageBoundaries(),
   ]);
@@ -86,13 +90,13 @@ export async function getAwards(): Promise<AwardsState> {
 
   const picks: Record<string, AwardPick> = {};
   for (const r of rows ?? []) {
-    // The tier is frozen at the pick's last *change* (its updated_at). settle
-    // must never write updated_at on these rows or it would re-tier the pick.
     const stage = stageAt(new Date(r.updated_at).getTime(), boundaries);
     picks[r.award_type] = {
       value: r.predicted_value,
       stage,
       points: awardPointsAtStage(r.award_type, stage),
+      pointsEarned: r.points_earned ?? null,
+      isSettled: r.is_settled ?? false,
     };
   }
   return { picks, currentStage, locked };
